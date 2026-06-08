@@ -1,0 +1,2076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guitar · Tab Visualizer</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+.tv-nav { width: 100%; max-width: 960px; display: flex; align-items: center; justify-content: space-between; margin: 0 auto 18px; padding-bottom: 12px; border-bottom: 1px solid #222; }
+.tv-nav .tv-brand { color: #ddd; font-weight: 600; font-size: 0.95rem; text-decoration: none; letter-spacing: 0.3px; }
+.tv-nav .tv-brand:hover { color: #fff; }
+.tv-links { display: flex; gap: 8px; }
+.tv-links a { color: #999; text-decoration: none; font-size: 0.85rem; padding: 6px 14px; border: 1px solid #333; border-radius: 999px; transition: border-color .15s, color .15s; }
+.tv-links a:hover { color: #ddd; border-color: #666; }
+.tv-links a.active { color: #eee; background: #222; border-color: #555; }
+
+body {
+  font-family: -apple-system, 'Segoe UI', system-ui, sans-serif;
+  background: #111;
+  color: #ccc;
+  min-height: 100vh;
+  padding: 24px 24px 48px;
+  max-width: 1020px;
+  margin: 0 auto;
+}
+
+h1 {
+  font-size: 1.1rem;
+  font-weight: 500;
+  color: #eee;
+  margin-bottom: 4px;
+  letter-spacing: 0.01em;
+}
+.subtitle {
+  font-size: 0.78rem;
+  color: #666;
+  margin-bottom: 20px;
+}
+
+/* ---- Inputs & Actions ---- */
+.tab-input-area { margin-bottom: 14px; }
+
+.tab-input-area textarea {
+  width: 100%;
+  height: 140px;
+  background: #1a1a1a;
+  color: #b0b0b0;
+  border: 1px solid #2a2a2a;
+  border-radius: 4px;
+  padding: 10px 12px;
+  font-family: 'Consolas', 'SF Mono', 'Menlo', monospace;
+  font-size: 13px;
+  resize: vertical;
+  line-height: 1.5;
+}
+.tab-input-area textarea:focus { outline: none; border-color: #444; }
+.tab-input-area textarea::placeholder { color: #444; }
+
+.actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+button, .file-btn {
+  background: #222;
+  color: #ccc;
+  border: 1px solid #333;
+  padding: 6px 14px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-family: inherit;
+  transition: border-color 0.15s;
+}
+button:hover, .file-btn:hover { border-color: #666; color: #fff; }
+button:disabled { opacity: 0.3; cursor: default; }
+button:disabled:hover { border-color: #333; color: #ccc; }
+
+.file-btn { display: inline-block; }
+.file-btn input[type="file"] { display: none; }
+
+.btn-primary {
+  background: #e8e8e8;
+  color: #111;
+  border-color: #e8e8e8;
+  font-weight: 600;
+}
+.btn-primary:hover { background: #fff; border-color: #fff; color: #111; }
+
+#midi-status {
+  font-size: 0.75rem;
+  color: #666;
+  margin-left: 4px;
+}
+
+#gp-track-select {
+  display: none;
+  background: #1a1a1a;
+  color: #ccc;
+  border: 1px solid #333;
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-size: 0.8rem;
+  font-family: inherit;
+}
+
+/* ---- Controls bar ---- */
+.controls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.control-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: #888;
+}
+.control-group strong { color: #bbb; font-weight: 600; }
+.control-group input[type="range"] { accent-color: #888; }
+.control-group input[type="checkbox"] { accent-color: #666; }
+
+.sep {
+  width: 1px;
+  height: 20px;
+  background: #2a2a2a;
+  margin: 0 2px;
+}
+
+/* ---- Note info ---- */
+.note-info {
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  border-radius: 4px;
+  padding: 10px 16px;
+  margin-bottom: 14px;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: #888;
+}
+.note-info .note-name { color: #eee; font-weight: 600; font-size: 1rem; margin-right: 6px; }
+.note-info .string-name { color: #999; }
+.note-info .fret-num { color: #999; margin-left: 6px; }
+
+/* ---- Fretboard ---- */
+.fretboard-container { margin: 0 0 18px; }
+canvas#fretboard { border-radius: 4px; display: block; }
+
+/* ---- Step list ---- */
+.step-list {
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  border-radius: 4px;
+  padding: 8px;
+  max-height: 170px;
+  overflow-y: auto;
+  font-size: 0.75rem;
+  font-family: 'Consolas', 'SF Mono', monospace;
+  color: #777;
+}
+.step-list div {
+  padding: 2px 8px;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.step-list div.active { background: #222; color: #ddd; }
+.step-list div:hover { background: #1e1e1e; }
+
+/* scrollbar */
+.step-list::-webkit-scrollbar { width: 6px; }
+.step-list::-webkit-scrollbar-track { background: transparent; }
+.step-list::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+
+.frames-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.frame-item {
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  border-radius: 4px;
+  padding: 4px 4px 2px;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.frame-item:hover { border-color: #666; }
+.frame-item.active { border-color: #888; background: #222; }
+.frame-item canvas { display: block; width: 100%; height: auto; }
+.frame-label {
+  font-size: 0.68rem;
+  color: #777;
+  text-align: center;
+  margin-top: 2px;
+  font-family: 'Consolas', 'SF Mono', monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+</style>
+</head>
+<body>
+
+<nav class="tv-nav">
+  <a class="tv-brand" href="index.html">Tab Visualizer</a>
+  <div class="tv-links">
+    <a href="guitar.html" class="active">Guitar</a>
+    <a href="violin.html">Violin</a>
+  </div>
+</nav>
+
+<h1>Guitar Tab Visualizer</h1>
+<p class="subtitle">Paste a tab, import a MIDI, or load a Guitar Pro file</p>
+
+<div class="tab-input-area">
+  <textarea id="tab-text" placeholder="e|---0---2---3---0---|&#10;B|---1---3---1---1---|&#10;G|---0---2---0---0---|&#10;D|---2---0---2---2---|&#10;A|---3-------3---3---|&#10;E|-----------3---0---|"></textarea>
+  <div class="actions">
+    <button id="parse-btn" class="btn-primary">Load Tab</button>
+    <button id="load-example-btn">Example</button>
+    <label class="file-btn">
+      Import MIDI
+      <input type="file" id="midi-full-input" accept=".mid,.midi">
+    </label>
+    <label class="file-btn">
+      Import .gp
+      <input type="file" id="gp-input" accept=".gp3,.gp4,.gp5,.gp,.gpx,.gp7">
+    </label>
+    <select id="gp-track-select"></select>
+    <span id="midi-status"></span>
+  </div>
+</div>
+
+<div class="controls">
+  <button id="play-btn" disabled>Play</button>
+  <button id="stop-btn" disabled>Stop</button>
+  <button id="prev-btn" disabled>Prev</button>
+  <button id="next-btn" disabled>Next</button>
+  <button id="toggle-frames-btn">Show All Frames</button>
+  <div class="sep"></div>
+  <div class="control-group">
+    <span>BPM <strong id="bpm-label">100</strong></span>
+    <input type="range" id="bpm" value="100" min="20" max="300" style="width:90px">
+  </div>
+  <div class="control-group">
+    <span>Vol</span>
+    <input type="range" id="volume" min="0" max="100" value="50" style="width:70px">
+    <label style="cursor:pointer"><input type="checkbox" id="mute-cb"> Mute</label>
+  </div>
+  <div class="sep"></div>
+  <div class="control-group">
+    <span>Capo <strong id="capo-label">0</strong></span>
+    <input type="range" id="capo" value="0" min="0" max="12" style="width:70px">
+  </div>
+</div>
+
+<div class="note-info" id="note-info">Load a tab to begin</div>
+
+<div class="fretboard-container">
+  <canvas id="fretboard" width="1000" height="260"></canvas>
+</div>
+
+<div class="step-list" id="step-list"></div>
+
+<div class="frames-grid" id="frames-grid" style="display:none"></div>
+
+<script>
+// ==================== GUITAR CONSTANTS ====================
+// Standard tuning, high e at top
+const STRINGS = [
+  { name: 'e', midi: 64, color: '#d4a050' },
+  { name: 'B', midi: 59, color: '#c06050' },
+  { name: 'G', midi: 55, color: '#609070' },
+  { name: 'D', midi: 50, color: '#5080a0' },
+  { name: 'A', midi: 45, color: '#8060a0' },
+  { name: 'E', midi: 40, color: '#999' }
+];
+
+const FRET_MARKERS = [3, 5, 7, 9, 12, 15, 17, 19, 21];
+const DOUBLE_DOT = [12];
+const NUM_FRETS = 22;
+
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+function noteName(midi) {
+  return NOTE_NAMES[midi % 12] + (Math.floor(midi / 12) - 1);
+}
+
+function midiToFreq(midi) {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+// ==================== TAB PARSER ====================
+// First, parse each string into a sequence of events (fret + technique)
+function parseStringEvents(content) {
+  const events = [];
+  let i = 0;
+  while (i < content.length) {
+    const ch = content[i];
+    if (ch >= '0' && ch <= '9') {
+      // Read full fret number (1 or 2 digits)
+      let fretStr = ch;
+      if (i + 1 < content.length && content[i + 1] >= '0' && content[i + 1] <= '9') {
+        fretStr += content[i + 1];
+        i++;
+      }
+      const fret = parseInt(fretStr);
+
+      // Look ahead for technique marker (h, p, s, /)
+      let technique = 'pick'; // default: normal pick
+      let j = i + 1;
+      while (j < content.length && content[j] === '-') j++;
+      // Not a technique — this is a normal note at position i
+      // But check if the PREVIOUS character was a technique marker
+      // We handle that below when we encounter h/p
+
+      events.push({ col: i - (fretStr.length - 1), fret, technique });
+      i++;
+    } else if (ch === 'h' || ch === 'H') {
+      // Mark previous event's link and next event as hammer-on
+      if (events.length > 0) events[events.length - 1].linkNext = 'hammer';
+      // Next digit found will be tagged as hammer-on
+      let j = i + 1;
+      while (j < content.length && content[j] === '-') j++;
+      if (j < content.length && content[j] >= '0' && content[j] <= '9') {
+        let fretStr = content[j];
+        if (j + 1 < content.length && content[j + 1] >= '0' && content[j + 1] <= '9') {
+          fretStr += content[j + 1];
+          j++;
+        }
+        events.push({ col: j - (fretStr.length - 1), fret: parseInt(fretStr), technique: 'hammer' });
+        i = j + 1;
+      } else {
+        i++;
+      }
+    } else if (ch === 'p' || ch === 'P') {
+      if (events.length > 0) events[events.length - 1].linkNext = 'pull';
+      let j = i + 1;
+      while (j < content.length && content[j] === '-') j++;
+      if (j < content.length && content[j] >= '0' && content[j] <= '9') {
+        let fretStr = content[j];
+        if (j + 1 < content.length && content[j + 1] >= '0' && content[j + 1] <= '9') {
+          fretStr += content[j + 1];
+          j++;
+        }
+        events.push({ col: j - (fretStr.length - 1), fret: parseInt(fretStr), technique: 'pull' });
+        i = j + 1;
+      } else {
+        i++;
+      }
+    } else {
+      i++;
+    }
+  }
+  return events;
+}
+
+function parseTab(text) {
+  const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+  const tabLineRegex = /^([eEbBgGdDaA])\s*\|(.+)$/i;
+
+  const groups = [];
+  let currentGroup = [];
+  for (const line of lines) {
+    const match = line.match(tabLineRegex);
+    if (match) {
+      currentGroup.push({ name: match[1], content: match[2] });
+    } else {
+      if (currentGroup.length >= 4) groups.push(currentGroup);
+      currentGroup = [];
+    }
+  }
+  if (currentGroup.length >= 4) groups.push(currentGroup);
+  if (groups.length === 0) return [];
+
+  const stringOrder = ['e', 'B', 'G', 'D', 'A', 'E'];
+  const capo = parseInt(document.getElementById('capo').value) || 0;
+  const steps = [];
+
+  for (const group of groups) {
+    // Parse each string into events
+    const stringEvents = group.map(g => parseStringEvents(g.content));
+
+    // Collect all unique event columns across all strings, sorted
+    const allCols = new Set();
+    for (const evts of stringEvents) {
+      for (const e of evts) allCols.add(e.col);
+    }
+    const sortedCols = [...allCols].sort((a, b) => a - b);
+
+    // For each column, gather the notes from all strings at that column
+    for (const col of sortedCols) {
+      const chord = [];
+      for (let s = 0; s < stringEvents.length && s < 6; s++) {
+        const evt = stringEvents[s].find(e => e.col === col);
+        if (evt) {
+          const stringIdx = Math.min(s, 5);
+          const midi = STRINGS[stringIdx].midi + evt.fret + capo;
+          chord.push({
+            stringIdx, fret: evt.fret, midi,
+            stringName: stringOrder[stringIdx],
+            technique: evt.technique || 'pick',
+            linkNext: evt.linkNext || null
+          });
+        }
+      }
+      if (chord.length > 0) steps.push(chord);
+    }
+  }
+
+  return steps;
+}
+
+// ==================== MIDI PARSER (for rhythm) ====================
+function parseMidi(buffer) {
+  const data = new Uint8Array(buffer);
+  let pos = 0;
+  function readStr(len) { let s = ''; for (let i = 0; i < len; i++) s += String.fromCharCode(data[pos++]); return s; }
+  function read16() { return (data[pos++] << 8) | data[pos++]; }
+  function read32() { return (data[pos++] << 24) | (data[pos++] << 16) | (data[pos++] << 8) | data[pos++]; }
+  function readVarLen() { let v = 0; while (true) { const b = data[pos++]; v = (v << 7) | (b & 0x7f); if (!(b & 0x80)) break; } return v; }
+
+  const tag = readStr(4);
+  if (tag !== 'MThd') throw new Error('Not a MIDI file');
+  read32(); // header len
+  const format = read16();
+  const numTracks = read16();
+  const ticksPerBeat = read16();
+
+  const tracks = [];
+  for (let t = 0; t < numTracks; t++) {
+    const tt = readStr(4);
+    if (tt !== 'MTrk') throw new Error('Invalid track');
+    const trackLen = read32();
+    const trackEnd = pos + trackLen;
+    const events = [];
+    let running = 0;
+    while (pos < trackEnd) {
+      const delta = readVarLen();
+      let sb = data[pos];
+      if (sb & 0x80) { pos++; if (sb !== 0xff && sb !== 0xf0 && sb !== 0xf7) running = sb; }
+      else { sb = running; }
+      if (sb === 0xff) { const mt = data[pos++]; const ml = readVarLen(); const md = data.slice(pos, pos + ml); pos += ml; events.push({ delta, type: 'meta', metaType: mt, data: md }); }
+      else if (sb === 0xf0 || sb === 0xf7) { const sl = readVarLen(); pos += sl; }
+      else {
+        const cmd = sb & 0xf0, ch = sb & 0x0f;
+        if (cmd === 0x90 || cmd === 0x80) { const n = data[pos++], v = data[pos++]; events.push({ delta, type: cmd === 0x90 && v > 0 ? 'noteOn' : 'noteOff', ch, note: n, vel: v }); }
+        else if (cmd === 0xa0 || cmd === 0xb0 || cmd === 0xe0) { pos += 2; events.push({ delta, type: 'other' }); }
+        else if (cmd === 0xc0 || cmd === 0xd0) { pos += 1; events.push({ delta, type: 'other' }); }
+        else events.push({ delta, type: 'other' });
+      }
+    }
+    pos = trackEnd;
+    tracks.push(events);
+  }
+  return { format, numTracks, ticksPerBeat, tracks };
+}
+
+// Extract timing slots from MIDI: each unique noteOn time becomes a "step"
+function extractMidiTimings(buffer) {
+  const parsed = parseMidi(buffer);
+  let tempo = 500000;
+  const noteOns = [];
+
+  for (const track of parsed.tracks) {
+    let tick = 0;
+    for (const evt of track) {
+      tick += evt.delta;
+      if (evt.type === 'meta' && evt.metaType === 0x51) {
+        tempo = (evt.data[0] << 16) | (evt.data[1] << 8) | evt.data[2];
+      }
+      if (evt.type === 'noteOn') {
+        noteOns.push({ tick, note: evt.note });
+      }
+    }
+  }
+
+  noteOns.sort((a, b) => a.tick - b.tick);
+
+  const secPerTick = tempo / 1000000 / parsed.ticksPerBeat;
+  const bpm = Math.round(60000000 / tempo);
+
+  // Group into unique time slots (distinct start times)
+  const slots = [];
+  let lastTick = -1;
+  for (const n of noteOns) {
+    if (n.tick !== lastTick) {
+      slots.push({ tick: n.tick, time: n.tick * secPerTick, count: 1 });
+      lastTick = n.tick;
+    } else {
+      slots[slots.length - 1].count++;
+    }
+  }
+
+  // Calculate durations (time until next slot)
+  for (let i = 0; i < slots.length; i++) {
+    if (i < slots.length - 1) {
+      slots[i].duration = slots[i + 1].time - slots[i].time;
+    } else {
+      slots[i].duration = 0.5; // last note: default half second
+    }
+  }
+
+  return { slots, bpm, tempo, ticksPerBeat: parsed.ticksPerBeat };
+}
+
+// ==================== GUITAR PRO PARSER (.gp3/.gp4/.gp5) ====================
+class GP {
+  constructor(buf) {
+    this.buf = new Uint8Array(buf);
+    this.dv = new DataView(buf);
+    this.p = 0;
+    this.v = 0;
+    this.len = buf.byteLength;
+  }
+  // Primitives
+  b()  { return this.dv.getInt8(this.p++); }
+  ub() { return this.dv.getUint8(this.p++); }
+  s()  { const v = this.dv.getInt16(this.p, true); this.p += 2; return v; }
+  i()  { const v = this.dv.getInt32(this.p, true); this.p += 4; return v; }
+  d()  { const v = this.dv.getFloat64(this.p, true); this.p += 8; return v; }
+  skip(n) { this.p += n; }
+
+  // byte-length-prefixed string with fixed allocation
+  bstr(size) {
+    const len = this.ub();
+    let s = '';
+    for (let j = 0; j < size; j++) {
+      if (j < len) s += String.fromCharCode(this.buf[this.p]);
+      this.p++;
+    }
+    return s;
+  }
+  // int-length-prefixed string
+  istr() {
+    const len = this.i();
+    if (len <= 0) return '';
+    let s = '';
+    for (let j = 0; j < len; j++) s += String.fromCharCode(this.buf[this.p++]);
+    return s;
+  }
+  // int + byte length-prefixed string
+  ibstr() {
+    const total = this.i() - 1;
+    const len = this.ub();
+    let s = '';
+    const toRead = Math.max(total, 0);
+    for (let j = 0; j < toRead; j++) {
+      if (j < len) s += String.fromCharCode(this.buf[this.p]);
+      this.p++;
+    }
+    return s;
+  }
+
+  parse() {
+    // Version
+    const verStr = this.bstr(30);
+    if (verStr.includes('5.1'))      this.v = 510;
+    else if (verStr.includes('5.0')) this.v = 500;
+    else if (verStr.includes('4.'))  this.v = 400;
+    else if (verStr.includes('3.'))  this.v = 300;
+    else throw new Error('Unsupported GP version: ' + verStr);
+
+    // Song info
+    const title = this.ibstr();
+    const subtitle = this.ibstr();
+    const artist = this.ibstr();
+    const album = this.ibstr();
+    this.ibstr(); // words/lyricist
+    if (this.v >= 500) this.ibstr(); // music/composer
+    this.ibstr(); // copyright
+    this.ibstr(); // tab author
+    this.ibstr(); // instructions
+    const nc = this.i();
+    for (let c = 0; c < nc; c++) this.ibstr(); // comments
+
+    // Lyrics (GP4+)
+    if (this.v >= 400) {
+      this.i(); // lyrics track
+      for (let l = 0; l < 5; l++) { this.i(); this.istr(); }
+    }
+
+    // Page setup (GP5)
+    if (this.v >= 500) {
+      for (let ps = 0; ps < 7; ps++) this.i();
+      this.s();
+      for (let ps = 0; ps < 10; ps++) this.ibstr();
+    }
+
+    // Tempo
+    if (this.v >= 500) this.ibstr(); // tempo label
+    const tempo = this.i();
+
+    // Key
+    if (this.v >= 500) { this.i(); this.ub(); }
+    else { this.i(); }
+
+    // MIDI channels (64 × 10 bytes)
+    for (let ch = 0; ch < 64; ch++) {
+      this.i(); this.ub(); this.ub(); this.ub(); this.ub();
+      this.ub(); this.ub(); this.skip(2);
+    }
+
+    const numMeasures = this.i();
+    const numTracks = this.i();
+
+    // Measure headers
+    const measureHeaders = [];
+    for (let m = 0; m < numMeasures; m++) {
+      const flags = this.ub();
+      const mh = { numerator: m > 0 ? measureHeaders[m-1].numerator : 4,
+                    denominator: m > 0 ? measureHeaders[m-1].denominator : 4 };
+      if (flags & 0x01) mh.numerator = this.b();
+      if (flags & 0x02) mh.denominator = this.b();
+      if (flags & 0x08) this.b(); // repeat close
+      if (flags & 0x10) this.ub(); // alt ending
+      if (flags & 0x20) { this.ibstr(); this.skip(4); } // marker + color
+      if (flags & 0x40) { this.b(); this.b(); } // key change
+      if (this.v >= 500) {
+        if (flags & 0x03) this.skip(4); // beams
+        if (!(flags & 0x10)) this.ub(); // padding
+        this.ub(); // triplet feel
+      }
+      measureHeaders.push(mh);
+    }
+
+    // Tracks
+    const tracks = [];
+    for (let t = 0; t < numTracks; t++) {
+      if (this.v >= 500) {
+        if (t === 0 || this.v < 510) this.ub();
+      }
+      const trackFlags = this.ub();
+      const name = this.bstr(40);
+      const numStrings = this.i();
+      const tuning = [];
+      for (let s = 0; s < 7; s++) tuning.push(this.i());
+      this.i(); // port
+      this.i(); // channel index
+      this.i(); // channel effects
+      this.i(); // frets
+      const capo = this.i();
+      this.skip(4); // color
+      if (this.v >= 500) this.skip(this.v >= 510 ? 49 : 44);
+
+      tracks.push({
+        name: name.trim(),
+        numStrings,
+        tuning: tuning.slice(0, numStrings),
+        capo,
+        isPercussion: !!(trackFlags & 0x01)
+      });
+    }
+
+    // Measures
+    const measures = [];
+    for (let m = 0; m < numMeasures; m++) {
+      const mTracks = [];
+      for (let t = 0; t < numTracks; t++) {
+        const beats = [];
+        const nv = this.v >= 500 ? 2 : 1;
+        for (let voice = 0; voice < nv; voice++) {
+          const nb = this.i();
+          for (let beat = 0; beat < nb; beat++) {
+            const bd = this._readBeat(tracks[t]);
+            if (voice === 0) beats.push(bd);
+          }
+        }
+        if (this.v >= 500) this.ub(); // lineBreak
+        mTracks.push(beats);
+      }
+      measures.push(mTracks);
+    }
+
+    return { title, artist, album, tempo, numMeasures, numTracks, tracks, measureHeaders, measures };
+  }
+
+  _readBeat(track) {
+    const flags = this.ub();
+    let status = 0;
+    if (flags & 0x40) status = this.ub();
+
+    const duration = this.b();
+    let ntuplet = 0;
+    if (flags & 0x20) ntuplet = this.i();
+
+    if (flags & 0x02) this._readChord();
+    if (flags & 0x04) this.ibstr(); // text
+    if (flags & 0x08) this._readBeatEffects();
+    if (flags & 0x10) this._readMixChange();
+
+    const stringFlags = this.ub();
+    const notes = [];
+
+    for (let s = 6; s >= 0; s--) {
+      if (stringFlags & (1 << s)) {
+        const note = this._readNote();
+        note.stringIdx = 6 - s;
+        if (note.stringIdx < track.numStrings) notes.push(note);
+      }
+    }
+    return { duration, ntuplet, notes, isRest: status === 2 };
+  }
+
+  _readNote() {
+    const flags = this.ub();
+    let noteType = 1, fret = 0, hammer = false;
+
+    if (flags & 0x20) noteType = this.ub();
+    if (this.v < 500 && (flags & 0x01)) { this.b(); this.b(); }
+    if (flags & 0x10) this.b(); // dynamic
+    if (flags & 0x20) fret = this.b();
+    if (flags & 0x80) { this.b(); this.b(); } // fingering
+
+    if (this.v >= 500) {
+      if (flags & 0x01) this.d(); // duration percent
+      this.ub(); // padding
+    }
+
+    if (flags & 0x08) hammer = this._readNoteEffects();
+
+    return { fret, noteType, hammer };
+  }
+
+  _readNoteEffects() {
+    const f1 = this.ub();
+    const f2 = this.v >= 400 ? this.ub() : 0;
+    const hammer = !!(f1 & 0x02);
+
+    if (f1 & 0x01) this._readBend();
+    if (this.v >= 400 ? (f1 & 0x10) : (f1 & 0x04)) this._readGraceNote();
+    if (f2 & 0x04) this.ub(); // tremolo picking
+    if (f2 & 0x08) this.b(); // slide
+    if (f2 & 0x10) {
+      const ht = this.ub();
+      if (this.v >= 500) {
+        if (ht === 2) this.skip(3);
+        else if (ht === 3) this.ub();
+      }
+    }
+    if (f2 & 0x20) { this.b(); this.b(); } // trill
+    return hammer;
+  }
+
+  _readBend() {
+    this.ub(); this.i(); // type, value
+    const n = this.i();
+    for (let p = 0; p < n; p++) { this.i(); this.i(); this.ub(); }
+  }
+
+  _readGraceNote() {
+    this.ub(); this.ub(); this.ub(); this.ub(); // fret, dynamic, transition, duration
+    if (this.v >= 500) this.ub();
+  }
+
+  _readBeatEffects() {
+    const f1 = this.ub();
+    const f2 = this.v >= 400 ? this.ub() : 0;
+
+    if (this.v < 400) {
+      if (f1 & 0x20) { const e = this.ub(); if (e === 0) this.i(); }
+      if (f1 & 0x40) { this.ub(); this.ub(); }
+    } else {
+      if (f1 & 0x20) this.ub();
+      if (f2 & 0x04) this._readBend();
+      if (f1 & 0x40) { this.ub(); this.ub(); }
+      if (f2 & 0x02) this.b();
+    }
+  }
+
+  _readMixChange() {
+    this.b(); // instrument
+    if (this.v >= 500) this.skip(16);
+    const vol = this.b(), pan = this.b(), chorus = this.b();
+    const reverb = this.b(), phaser = this.b(), tremolo = this.b();
+    if (this.v >= 500) this.ibstr(); // tempo name
+    const tv = this.i();
+    if (vol >= 0) this.b();
+    if (pan >= 0) this.b();
+    if (chorus >= 0) this.b();
+    if (reverb >= 0) this.b();
+    if (phaser >= 0) this.b();
+    if (tremolo >= 0) this.b();
+    if (tv >= 0) { this.b(); if (this.v >= 500) this.ub(); }
+    if (this.v >= 500) { this.ub(); this.ub(); }
+  }
+
+  _readChord() {
+    if (this.v >= 500) {
+      this.ub(); this.skip(16); this.bstr(21); this.skip(4);
+      this.i(); for (let s = 0; s < 7; s++) this.i();
+      this.ub(); this.skip(15); this.skip(7); this.ub();
+    } else {
+      const hdr = this.ub();
+      if (hdr === 0) {
+        this.ibstr();
+      } else {
+        this.skip(16); this.bstr(21); this.skip(4);
+        this.i(); for (let s = 0; s < 7; s++) this.i();
+        this.ub(); this.skip(15); this.skip(7); this.ub();
+      }
+    }
+  }
+}
+
+// ==================== ZIP + GPX/GP7 PARSER ====================
+// Minimal ZIP reader (supports Store + Deflate)
+function readZipEntries(buf) {
+  const dv = new DataView(buf);
+  const u8 = new Uint8Array(buf);
+  const entries = [];
+  let p = 0;
+  while (p + 4 < u8.length) {
+    const sig = dv.getUint32(p, true);
+    if (sig !== 0x04034b50) break; // not a local file header
+    const method = dv.getUint16(p + 8, true);
+    const compSize = dv.getUint32(p + 18, true);
+    const uncompSize = dv.getUint32(p + 22, true);
+    const nameLen = dv.getUint16(p + 26, true);
+    const extraLen = dv.getUint16(p + 28, true);
+    const name = new TextDecoder().decode(u8.slice(p + 30, p + 30 + nameLen));
+    const dataStart = p + 30 + nameLen + extraLen;
+    const rawData = u8.slice(dataStart, dataStart + compSize);
+
+    let fileData;
+    if (method === 0) {
+      // Stored
+      fileData = rawData;
+    } else if (method === 8) {
+      // Deflate — use browser's DecompressionStream
+      fileData = { deflated: rawData, uncompSize };
+    } else {
+      fileData = null;
+    }
+
+    entries.push({ name, method, fileData, compSize, uncompSize });
+    p = dataStart + compSize;
+  }
+  return entries;
+}
+
+// Inflate deflated data using DecompressionStream API
+async function inflateData(compressedBytes) {
+  const ds = new DecompressionStream('deflate-raw');
+  const writer = ds.writable.getWriter();
+  const reader = ds.readable.getReader();
+  const chunks = [];
+
+  writer.write(compressedBytes).then(() => writer.close());
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+  }
+  const total = chunks.reduce((s, c) => s + c.length, 0);
+  const result = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) { result.set(c, offset); offset += c.length; }
+  return result;
+}
+
+// Parse GPX/GP7 format (ZIP containing score.gpif XML)
+async function parseGPX(arrayBuffer) {
+  const entries = readZipEntries(arrayBuffer);
+
+  // Find the score XML file
+  let scoreEntry = entries.find(e => e.name.toLowerCase().includes('score.gpif'));
+  if (!scoreEntry) scoreEntry = entries.find(e => e.name.toLowerCase().endsWith('.gpif'));
+  if (!scoreEntry) scoreEntry = entries.find(e => e.name.toLowerCase().endsWith('.xml'));
+  if (!scoreEntry) throw new Error('No score.gpif found in GP archive. Files: ' + entries.map(e=>e.name).join(', '));
+
+  let xmlBytes;
+  if (scoreEntry.fileData && scoreEntry.fileData.deflated) {
+    xmlBytes = await inflateData(scoreEntry.fileData.deflated);
+  } else if (scoreEntry.fileData) {
+    xmlBytes = scoreEntry.fileData;
+  } else {
+    throw new Error('Unsupported compression for ' + scoreEntry.name);
+  }
+
+  const xmlStr = new TextDecoder().decode(xmlBytes);
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(xmlStr, 'text/xml');
+
+  return parseGPIF(doc);
+}
+
+// Parse GPIF XML document
+function parseGPIF(doc) {
+  // Tempo
+  const tempoEl = doc.querySelector('MasterTrack Automations Automation[type="Tempo"] Value') ||
+                   doc.querySelector('MasterBars MasterBar Tempo');
+  // Try multiple paths for tempo
+  let tempo = 120;
+  const automations = doc.querySelectorAll('Automation');
+  for (const a of automations) {
+    const type = a.querySelector('Type');
+    if (type && type.textContent === 'Tempo') {
+      const val = a.querySelector('Value');
+      if (val) { tempo = parseFloat(val.textContent.split(' ')[0]); break; }
+    }
+  }
+  // Fallback: check MasterBar
+  if (tempo === 120) {
+    const tempoNodes = doc.querySelectorAll('MasterBar');
+    // Sometimes tempo is an attribute
+  }
+
+  // Tracks
+  const trackEls = doc.querySelectorAll('Tracks > Track');
+  const tracks = [];
+  for (const tEl of trackEls) {
+    const id = tEl.getAttribute('id');
+    const name = tEl.querySelector('Name')?.textContent || 'Track';
+    const isPercussion = tEl.querySelector('Sounds Sound Path')?.textContent?.includes('Drum') ||
+                         tEl.querySelector('GeneralMidi Table')?.textContent === 'Percussion' ||
+                         false;
+
+    // Get tuning
+    const tuningEl = tEl.querySelector('Properties Property[name="Tuning"] Pitches');
+    let tuning = [64, 59, 55, 50, 45, 40]; // default standard
+    if (tuningEl) {
+      tuning = tuningEl.textContent.trim().split(/\s+/).map(Number);
+    }
+    const capoEl = tEl.querySelector('Properties Property[name="CapoFret"] Fret');
+    const capo = capoEl ? parseInt(capoEl.textContent) : 0;
+
+    tracks.push({ id, name, tuning, capo, numStrings: tuning.length, isPercussion });
+  }
+
+  // Build note lookup: noteId → { fret, string, ... }
+  const noteMap = {};
+  const noteEls = doc.querySelectorAll('Notes > Note');
+  for (const nEl of noteEls) {
+    const id = nEl.getAttribute('id');
+    const props = nEl.querySelectorAll('Properties Property');
+    let fret = 0, string = 0, hammerOn = false, pullOff = false, tie = false;
+    for (const p of props) {
+      const pName = p.getAttribute('name');
+      if (pName === 'Fret') fret = parseInt(p.querySelector('Fret')?.textContent || '0');
+      if (pName === 'String') string = parseInt(p.querySelector('String')?.textContent || '0');
+      if (pName === 'HammerOn') hammerOn = p.querySelector('Enable')?.textContent !== 'false';
+      if (pName === 'PullOff') pullOff = p.querySelector('Enable')?.textContent !== 'false';
+    }
+    const tieEl = nEl.querySelector('Tie');
+    if (tieEl && tieEl.getAttribute('origin') === 'true') tie = true;
+    noteMap[id] = { fret, string, hammerOn, pullOff, tie };
+  }
+
+  // Build beat lookup: beatId → { noteIds, duration }
+  const beatMap = {};
+  const beatEls = doc.querySelectorAll('Beats > Beat');
+  for (const bEl of beatEls) {
+    const id = bEl.getAttribute('id');
+    const noteIds = (bEl.querySelector('Notes')?.textContent || '').trim().split(/\s+/).filter(Boolean);
+    const dynEl = bEl.querySelector('Dynamic');
+    const rhythmRef = bEl.querySelector('Rhythm');
+    const rhythmId = rhythmRef ? rhythmRef.getAttribute('ref') : null;
+    beatMap[id] = { noteIds, rhythmId };
+  }
+
+  // Build rhythm lookup: rhythmId → duration value
+  const rhythmMap = {};
+  const rhythmEls = doc.querySelectorAll('Rhythms > Rhythm');
+  for (const rEl of rhythmEls) {
+    const id = rEl.getAttribute('id');
+    const noteValue = rEl.querySelector('NoteValue')?.textContent || 'Quarter';
+    const augDots = rEl.querySelector('AugmentationDot');
+    const tupletNum = rEl.querySelector('PrimaryTuplet')?.getAttribute('num');
+    const tupletDen = rEl.querySelector('PrimaryTuplet')?.getAttribute('den');
+    // Convert note value to duration multiplier (in quarter notes)
+    const durationMap = {
+      'Whole': 4, 'Half': 2, 'Quarter': 1, 'Eighth': 0.5,
+      '16th': 0.25, '32nd': 0.125, '64th': 0.0625
+    };
+    let dur = durationMap[noteValue] || 1;
+    if (augDots) dur *= 1.5;
+    if (tupletNum && tupletDen) dur *= parseInt(tupletDen) / parseInt(tupletNum);
+    rhythmMap[id] = dur;
+  }
+
+  // Build voice lookup: voiceId → beatIds
+  const voiceMap = {};
+  const voiceEls = doc.querySelectorAll('Voices > Voice');
+  for (const vEl of voiceEls) {
+    const id = vEl.getAttribute('id');
+    const beatIds = (vEl.querySelector('Beats')?.textContent || '').trim().split(/\s+/).filter(Boolean);
+    voiceMap[id] = beatIds;
+  }
+
+  // Build bar lookup: barId → voiceIds
+  const barMap = {};
+  const barEls = doc.querySelectorAll('Bars > Bar');
+  for (const bEl of barEls) {
+    const id = bEl.getAttribute('id');
+    const voiceIds = (bEl.querySelector('Voices')?.textContent || '').trim().split(/\s+/).filter(Boolean);
+    barMap[id] = voiceIds;
+  }
+
+  // MasterBars define the order
+  const masterBarEls = doc.querySelectorAll('MasterBars > MasterBar');
+  const masterBars = [];
+  for (const mb of masterBarEls) {
+    const barIds = (mb.querySelector('Bars')?.textContent || '').trim().split(/\s+/).filter(Boolean);
+    masterBars.push(barIds);
+  }
+
+  // Now build measures: measures[masterBarIdx][trackIdx] = beats[]
+  const numMeasures = masterBars.length;
+  const numTracks = tracks.length;
+  const measures = [];
+  const measureHeaders = masterBars.map(() => ({ numerator: 4, denominator: 4 }));
+
+  for (let m = 0; m < numMeasures; m++) {
+    const mTracks = [];
+    for (let t = 0; t < numTracks; t++) {
+      const barId = masterBars[m][t];
+      const beats = [];
+      if (barId && barMap[barId]) {
+        const voiceIds = barMap[barId];
+        // Use first voice only
+        if (voiceIds.length > 0 && voiceMap[voiceIds[0]]) {
+          const beatIds = voiceMap[voiceIds[0]];
+          for (const bId of beatIds) {
+            const beat = beatMap[bId];
+            if (!beat) continue;
+            const rhythm = beat.rhythmId ? rhythmMap[beat.rhythmId] : 1;
+            // Convert quarter-note duration to GP format: dur = -log2(quartersToWholeRatio * 4)
+            // Actually easier: just store quarterNoteDuration directly
+            const notes = [];
+            for (const nId of beat.noteIds) {
+              const note = noteMap[nId];
+              if (!note) continue;
+              notes.push({
+                fret: note.fret,
+                stringIdx: note.string,
+                noteType: note.tie ? 2 : 1,
+                hammer: note.hammerOn || note.pullOff
+              });
+            }
+            beats.push({
+              durationQuarters: rhythm,
+              notes,
+              isRest: beat.noteIds.length === 0
+            });
+          }
+        }
+      }
+      mTracks.push(beats);
+    }
+    measures.push(mTracks);
+  }
+
+  return {
+    title: doc.querySelector('Score Title')?.textContent || '',
+    artist: doc.querySelector('Score Artist')?.textContent || '',
+    album: doc.querySelector('Score Album')?.textContent || '',
+    tempo, numMeasures, numTracks, tracks, measureHeaders, measures,
+    isGPX: true
+  };
+}
+
+// Convert GP parsed data to guitar steps
+function gpToSteps(gpData, trackIdx) {
+  const track = gpData.tracks[trackIdx];
+  const tempo = gpData.tempo;
+  const stringOrder = ['e', 'B', 'G', 'D', 'A', 'E'];
+  const steps = [];
+  const timings = [];
+  let currentTime = 0;
+
+  for (let m = 0; m < gpData.numMeasures; m++) {
+    const beats = gpData.measures[m][trackIdx];
+    const mh = gpData.measureHeaders[m];
+
+    for (const beat of beats) {
+      // Calculate duration in quarter notes
+      let durQuarters;
+      if (beat.durationQuarters !== undefined) {
+        // GPX format: already in quarter notes
+        durQuarters = beat.durationQuarters;
+      } else {
+        // GP3/4/5 format: encoded as power of 2
+        durQuarters = Math.pow(2, -beat.duration);
+        const ntupletFactor = beat.ntuplet === 3 ? 2/3 : beat.ntuplet === 5 ? 4/5 :
+                              beat.ntuplet === 6 ? 4/6 : beat.ntuplet === 7 ? 4/7 : 1;
+        durQuarters *= ntupletFactor;
+      }
+      const durSec = durQuarters * (60 / tempo);
+
+      if (beat.notes.length === 0 || beat.isRest) {
+        currentTime += durSec;
+        continue;
+      }
+
+      const chord = [];
+      for (const note of beat.notes) {
+        if (note.noteType === 2) continue; // tie: skip
+        if (note.noteType === 3) continue; // dead note: skip
+        const si = note.stringIdx;
+        if (si >= track.numStrings) continue;
+        const midi = track.tuning[si] + note.fret;
+        chord.push({
+          stringIdx: si,
+          fret: note.fret,
+          midi,
+          stringName: si < stringOrder.length ? stringOrder[si] : '?',
+          technique: note.hammer ? 'hammer' : 'pick',
+          linkNext: null
+        });
+      }
+
+      if (chord.length > 0) {
+        steps.push(chord);
+        timings.push({ time: currentTime, duration: durSec });
+      }
+      currentTime += durSec;
+    }
+  }
+
+  return { steps, timings, bpm: tempo, trackName: track.name };
+}
+
+// Convert a MIDI note to best guitar string + fret
+function midiToGuitarFingering(midiNote) {
+  const capo = parseInt(document.getElementById('capo').value) || 0;
+  const stringOrder = ['e', 'B', 'G', 'D', 'A', 'E'];
+  let best = null;
+
+  // Try each string, prefer lowest fret (most comfortable position)
+  for (let i = STRINGS.length - 1; i >= 0; i--) {
+    const fret = midiNote - STRINGS[i].midi - capo;
+    if (fret >= 0 && fret <= 22) {
+      if (!best || fret < best.fret) {
+        best = {
+          stringIdx: i,
+          fret: fret,
+          midi: midiNote,
+          stringName: stringOrder[i],
+          technique: 'pick',
+          linkNext: null
+        };
+      }
+    }
+  }
+  return best;
+}
+
+// Full MIDI import: extract notes with timing and convert to guitar steps
+function midiToGuitarSteps(buffer) {
+  const parsed = parseMidi(buffer);
+  let tempo = 500000;
+  const allNoteOns = [];
+  const noteOffs = {};
+
+  for (const track of parsed.tracks) {
+    let tick = 0;
+    const pending = {};
+    for (const evt of track) {
+      tick += evt.delta;
+      if (evt.type === 'meta' && evt.metaType === 0x51) {
+        tempo = (evt.data[0] << 16) | (evt.data[1] << 8) | evt.data[2];
+      }
+      if (evt.type === 'noteOn') {
+        pending[evt.note] = tick;
+      }
+      if (evt.type === 'noteOff' && pending[evt.note] !== undefined) {
+        allNoteOns.push({
+          midi: evt.note,
+          startTick: pending[evt.note],
+          endTick: tick
+        });
+        delete pending[evt.note];
+      }
+    }
+    // Close remaining
+    for (const n in pending) {
+      allNoteOns.push({ midi: parseInt(n), startTick: pending[n], endTick: tick });
+    }
+  }
+
+  allNoteOns.sort((a, b) => a.startTick - b.startTick || a.midi - b.midi);
+
+  const secPerTick = tempo / 1000000 / parsed.ticksPerBeat;
+  const bpm = Math.round(60000000 / tempo);
+
+  // Group simultaneous notes into chords (same startTick)
+  const groups = [];
+  let curGroup = [];
+  let lastTick = -1;
+  for (const n of allNoteOns) {
+    if (n.startTick !== lastTick && curGroup.length > 0) {
+      groups.push(curGroup);
+      curGroup = [];
+    }
+    curGroup.push(n);
+    lastTick = n.startTick;
+  }
+  if (curGroup.length > 0) groups.push(curGroup);
+
+  // Convert each group to a guitar step
+  const steps = [];
+  const timings = [];
+
+  for (let g = 0; g < groups.length; g++) {
+    const group = groups[g];
+    const chord = [];
+    const startTime = group[0].startTick * secPerTick;
+    const endTime = Math.max(...group.map(n => n.endTick)) * secPerTick;
+    const nextStart = g + 1 < groups.length ? groups[g + 1][0].startTick * secPerTick : endTime;
+    const duration = nextStart - startTime;
+
+    for (const n of group) {
+      const f = midiToGuitarFingering(n.midi);
+      if (f) chord.push(f);
+    }
+
+    if (chord.length > 0) {
+      steps.push(chord);
+      timings.push({ time: startTime, duration: Math.max(duration, 0.05) });
+    }
+  }
+
+  return { steps, timings, bpm };
+}
+
+// ==================== AUDIO SYNTH ====================
+let audioCtx = null;
+let masterGain = null;
+const activeOscillators = {};
+let oscId = 0;
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0.3;
+  masterGain.connect(audioCtx.destination);
+}
+
+// technique: 'pick' (default), 'hammer', or 'pull'
+function playNote(midiNote, duration, id, technique) {
+  if (!audioCtx || document.getElementById('mute-cb').checked) return;
+  const key = id || midiNote;
+  stopNote(key);
+
+  const freq = midiToFreq(midiNote);
+  const now = audioCtx.currentTime;
+  const isLegato = (technique === 'hammer' || technique === 'pull');
+
+  const osc1 = audioCtx.createOscillator();
+  osc1.type = 'triangle';
+  osc1.frequency.value = freq;
+
+  const osc2 = audioCtx.createOscillator();
+  osc2.type = 'square';
+  osc2.frequency.value = freq;
+
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = Math.min(freq * (isLegato ? 3 : 5), 6000);
+  filter.Q.value = isLegato ? 0.7 : 1;
+
+  const mix1 = audioCtx.createGain();
+  mix1.gain.value = isLegato ? 0.4 : 0.5;
+  const mix2 = audioCtx.createGain();
+  mix2.gain.value = isLegato ? 0.03 : 0.08;
+
+  osc1.connect(mix1);
+  osc2.connect(mix2);
+  mix1.connect(filter);
+  mix2.connect(filter);
+
+  const env = audioCtx.createGain();
+  if (isLegato) {
+    // Hammer-on / pull-off: softer attack, no pluck transient, sustain more
+    env.gain.setValueAtTime(0, now);
+    env.gain.linearRampToValueAtTime(0.45, now + 0.02); // gentle rise
+    env.gain.exponentialRampToValueAtTime(0.25, now + 0.12);
+    env.gain.exponentialRampToValueAtTime(0.01, now + duration);
+  } else {
+    // Normal pick: sharp pluck
+    env.gain.setValueAtTime(0, now);
+    env.gain.linearRampToValueAtTime(0.7, now + 0.005);
+    env.gain.exponentialRampToValueAtTime(0.3, now + 0.08);
+    env.gain.exponentialRampToValueAtTime(0.01, now + duration);
+  }
+
+  filter.connect(env);
+  env.connect(masterGain);
+
+  osc1.start(now);
+  osc2.start(now);
+  osc1.stop(now + duration + 0.05);
+  osc2.stop(now + duration + 0.05);
+
+  activeOscillators[key] = { osc1, osc2, env };
+  osc1.onended = () => { delete activeOscillators[key]; };
+}
+
+function stopNote(key) {
+  if (activeOscillators[key]) {
+    const n = activeOscillators[key];
+    try {
+      const now = audioCtx.currentTime;
+      n.env.gain.cancelScheduledValues(now);
+      n.env.gain.setValueAtTime(n.env.gain.value, now);
+      n.env.gain.linearRampToValueAtTime(0, now + 0.02);
+      n.osc1.stop(now + 0.04);
+      n.osc2.stop(now + 0.04);
+    } catch(e) {}
+    delete activeOscillators[key];
+  }
+}
+
+function stopAllNotes() {
+  for (const k in activeOscillators) stopNote(k);
+}
+
+document.getElementById('volume').addEventListener('input', (e) => {
+  if (masterGain) masterGain.gain.value = e.target.value / 100 * 0.6;
+});
+
+// ==================== CANVAS DRAWING ====================
+const fbCanvas = document.getElementById('fretboard');
+const ctx = fbCanvas.getContext('2d');
+
+const FB = {
+  x: 50, y: 20,
+  width: 920, height: 220,
+  stringSpacing: 36,
+  numFrets: NUM_FRETS
+};
+
+function fretToX(fret) {
+  if (fret === 0) return FB.x - 15;
+  // Fret positions using equal temperament
+  const ratio = 1 - Math.pow(2, -fret / 12);
+  const maxRatio = 1 - Math.pow(2, -FB.numFrets / 12);
+  return FB.x + (ratio / maxRatio) * FB.width;
+}
+
+function stringToY(idx) {
+  // idx 0 = e (top), idx 5 = E (bottom)
+  return FB.y + 30 + idx * FB.stringSpacing;
+}
+
+function drawFretboard(activeChord) {
+  const W = fbCanvas.width, H = fbCanvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  // Fretboard
+  ctx.fillStyle = '#1e1810';
+  ctx.beginPath();
+  ctx.roundRect(FB.x, FB.y + 8, FB.width, FB.height - 16, 4);
+  ctx.fill();
+
+  // Nut
+  ctx.fillStyle = '#bbb';
+  ctx.fillRect(FB.x - 2, FB.y + 8, 4, FB.height - 16);
+
+  // Capo
+  const capo = parseInt(document.getElementById('capo').value) || 0;
+  if (capo > 0) {
+    const capoX = fretToX(capo);
+    ctx.fillStyle = '#333';
+    ctx.fillRect(capoX - 4, FB.y + 6, 8, FB.height - 12);
+    ctx.strokeStyle = '#555';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([]);
+    ctx.strokeRect(capoX - 4, FB.y + 6, 8, FB.height - 12);
+    ctx.fillStyle = '#888';
+    ctx.font = '9px -apple-system, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('C' + capo, capoX, FB.y + 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(FB.x, FB.y + 8, capoX - 4 - FB.x, FB.height - 16);
+  }
+
+  // Fret wires
+  for (let f = 1; f <= FB.numFrets; f++) {
+    const x = fretToX(f);
+    ctx.strokeStyle = f === 12 ? '#555' : '#3a3a3a';
+    ctx.lineWidth = f === 12 ? 2 : 1;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(x, FB.y + 10);
+    ctx.lineTo(x, FB.y + FB.height - 10);
+    ctx.stroke();
+
+    ctx.fillStyle = '#444';
+    ctx.font = '8px -apple-system, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(f, x, FB.y + FB.height + 2);
+  }
+
+  // Fret markers
+  for (const f of FRET_MARKERS) {
+    const x1 = fretToX(f - 1);
+    const x2 = fretToX(f);
+    const cx = (x1 + x2) / 2;
+    const cy = FB.y + FB.height / 2;
+
+    if (DOUBLE_DOT.includes(f)) {
+      ctx.fillStyle = '#ffffff15';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 28, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx, cy + 28, 4, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#ffffff12';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Strings
+  for (let i = 0; i < STRINGS.length; i++) {
+    const y = stringToY(i);
+    const thickness = 0.8 + (i * 0.35);
+    ctx.strokeStyle = '#504838';
+    ctx.lineWidth = thickness;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(FB.x, y);
+    ctx.lineTo(FB.x + FB.width, y);
+    ctx.stroke();
+
+    ctx.fillStyle = '#666';
+    ctx.font = '500 12px -apple-system, system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(STRINGS[i].name, FB.x - 10, y + 4);
+  }
+
+  // Active finger placements
+  if (activeChord && activeChord.length > 0) {
+    for (const note of activeChord) {
+      const si = note.stringIdx;
+      const y = stringToY(si);
+      const actualFret = note.fret + capo; // tab fret + capo offset
+      let x;
+      if (note.fret === 0 && capo === 0) {
+        x = FB.x - 18;
+      } else if (note.fret === 0 && capo > 0) {
+        // Open string with capo = played at capo fret
+        const x1 = fretToX(capo - 1);
+        const x2 = fretToX(capo);
+        x = (x1 + x2) / 2;
+      } else {
+        // Place dot between fret wire and previous fret
+        const x1 = fretToX(actualFret - 1);
+        const x2 = fretToX(actualFret);
+        x = (x1 + x2) / 2;
+      }
+
+      const color = STRINGS[si].color;
+      const isHammer = note.technique === 'hammer';
+      const isPull = note.technique === 'pull';
+      const isLegato = isHammer || isPull;
+
+      // Dot
+      ctx.fillStyle = color;
+      ctx.strokeStyle = isLegato ? '#eee' : '#ddd';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash(isLegato ? [3, 2] : []);
+      ctx.beginPath();
+      ctx.arc(x, y, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Fret number
+      ctx.fillStyle = '#111';
+      ctx.font = '600 10px -apple-system, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(note.fret === 0 ? 'O' : actualFret, x, y);
+      ctx.textBaseline = 'alphabetic';
+
+      // Note name + technique label
+      ctx.fillStyle = '#888';
+      ctx.font = '9px -apple-system, system-ui, sans-serif';
+      let label = noteName(note.midi);
+      if (isLegato) label = (isHammer ? 'H ' : 'P ') + label;
+      ctx.fillText(label, x, y - 15);
+    }
+  }
+}
+
+// ==================== APP STATE ====================
+let allSteps = [];
+let currentStep = 0;
+let isPlaying = false;
+let playTimer = null;
+let midiTimings = null; // { slots, bpm } from loaded MIDI
+let midiBuffer = null;
+
+const noteInfoEl = document.getElementById('note-info');
+const stepListEl = document.getElementById('step-list');
+const playBtn = document.getElementById('play-btn');
+const stopBtn = document.getElementById('stop-btn');
+const prevBtn = document.getElementById('prev-btn');
+const nextBtn = document.getElementById('next-btn');
+const bpmInput = document.getElementById('bpm');
+
+function updateNoteInfo(chord) {
+  if (!chord || chord.length === 0) {
+    noteInfoEl.innerHTML = 'No notes';
+    return;
+  }
+  let html = '';
+  for (const n of chord) {
+    const tech = n.technique === 'hammer' ? ' <span style="color:#c97a7a;font-size:0.8rem">H</span>'
+               : n.technique === 'pull'   ? ' <span style="color:#7aadca;font-size:0.8rem">P</span>'
+               : '';
+    html += `<span class="note-name">${noteName(n.midi)}${tech}</span>`;
+    html += `<span class="string-name">${n.stringName} str</span>`;
+    html += `<span class="fret-num">fret ${n.fret}</span>&nbsp;&nbsp;`;
+  }
+  noteInfoEl.innerHTML = html;
+}
+
+function showStep(idx, withSound) {
+  if (idx < 0 || idx >= allSteps.length) return;
+  currentStep = idx;
+  const chord = allSteps[idx];
+
+  drawFretboard(chord);
+  updateNoteInfo(chord);
+  updateStepList(idx);
+
+  if (withSound !== false) {
+    stopAllNotes();
+    let dur;
+    const curBpm = parseInt(bpmInput.value) || 100;
+    if (midiFullTimings && idx < midiFullTimings.length) {
+      const scale = originalBpm ? originalBpm / curBpm : 1;
+      dur = midiFullTimings[idx].duration * scale;
+    } else if (midiTimings && idx < midiTimings.slots.length) {
+      const scale = originalBpm ? originalBpm / curBpm : 1;
+      dur = midiTimings.slots[idx].duration * scale;
+    } else {
+      dur = 60 / curBpm * 2;
+    }
+    for (let i = 0; i < chord.length; i++) {
+      playNote(chord[i].midi, dur, 'n' + i, chord[i].technique);
+    }
+  }
+}
+
+function updateStepList(activeIdx) {
+  let html = '';
+  for (let i = 0; i < allSteps.length; i++) {
+    const chord = allSteps[i];
+    const desc = chord.map(n => {
+      const tech = n.technique === 'hammer' ? 'H' : n.technique === 'pull' ? 'P' : '';
+      return `${tech ? tech + ' ' : ''}${n.stringName}:${n.fret}(${noteName(n.midi)})`;
+    }).join('  ');
+    const cls = i === activeIdx ? 'active' : '';
+    const timeStr = midiFullTimings && i < midiFullTimings.length
+      ? midiFullTimings[i].time.toFixed(2) + 's'
+      : midiTimings && i < midiTimings.slots.length
+        ? midiTimings.slots[i].time.toFixed(2) + 's'
+        : '';
+    html += `<div class="${cls}" data-idx="${i}">${timeStr ? timeStr + '  ' : ''}Step ${i + 1}:  ${desc}</div>`;
+  }
+  stepListEl.innerHTML = html;
+  const activeEl = stepListEl.querySelector('.active');
+  if (activeEl) activeEl.scrollIntoView({ block: 'nearest' });
+}
+
+function loadTab() {
+  midiFullTimings = null; // clear full MIDI mode when loading tab
+  originalBpm = null;
+  const text = document.getElementById('tab-text').value;
+  allSteps = parseTab(text);
+  if (allSteps.length === 0) {
+    noteInfoEl.textContent = 'No notes found. Check tab format.';
+    return;
+  }
+  currentStep = 0;
+  playBtn.disabled = false;
+  stopBtn.disabled = false;
+  prevBtn.disabled = false;
+  nextBtn.disabled = false;
+  showStep(0, false);
+  let info = `${allSteps.length} tab steps`;
+  if (midiTimings) {
+    info += ` | MIDI rhythm: ${midiTimings.slots.length} time slots`;
+    if (allSteps.length > midiTimings.slots.length) {
+      info += ` (${allSteps.length - midiTimings.slots.length} tab steps will use BPM timing)`;
+    } else if (midiTimings.slots.length > allSteps.length) {
+      info += ` (${midiTimings.slots.length - allSteps.length} extra MIDI slots ignored)`;
+    }
+  } else {
+    info += ' | No MIDI loaded (using BPM for timing)';
+  }
+  noteInfoEl.innerHTML += `<br><small style="color:#888">${info}</small>`;
+}
+
+function startPlayback() {
+  if (allSteps.length === 0) return;
+  isPlaying = true;
+  playBtn.textContent = '\u23F8 Pause';
+
+  function step() {
+    if (!isPlaying || currentStep >= allSteps.length) {
+      stopPlayback();
+      return;
+    }
+    const stepIdx = currentStep;
+    showStep(currentStep);
+    currentStep++;
+
+    let delay;
+    const currentBpm = parseInt(bpmInput.value) || 100;
+    if (midiFullTimings && stepIdx < midiFullTimings.length) {
+      const scale = originalBpm ? originalBpm / currentBpm : 1;
+      delay = midiFullTimings[stepIdx].duration * 1000 * scale;
+    } else if (midiTimings && stepIdx < midiTimings.slots.length) {
+      const scale = originalBpm ? originalBpm / currentBpm : 1;
+      delay = midiTimings.slots[stepIdx].duration * 1000 * scale;
+    } else {
+      delay = 60000 / currentBpm;
+    }
+
+    // Speed up if next step is a hammer-on or pull-off (legato = half time)
+    if (currentStep < allSteps.length) {
+      const nextChord = allSteps[currentStep];
+      const allLegato = nextChord.every(n => n.technique === 'hammer' || n.technique === 'pull');
+      if (allLegato && !midiTimings && !midiFullTimings) {
+        delay *= 0.5;
+      }
+    }
+
+    playTimer = setTimeout(step, Math.max(delay, 30));
+  }
+  step();
+}
+
+function stopPlayback() {
+  isPlaying = false;
+  playBtn.textContent = '\u25B6 Play';
+  if (playTimer) clearTimeout(playTimer);
+  stopAllNotes();
+}
+
+const EXAMPLE_GP_B64 = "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";
+
+// ==================== EVENT HANDLERS ====================
+
+// Full MIDI import (notes + rhythm → guitar fingering)
+let midiFullTimings = null; // separate timing array for full import
+let originalBpm = null; // BPM from the imported file, used to scale playback
+
+document.getElementById('midi-full-input').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const buf = ev.target.result;
+      const result = midiToGuitarSteps(buf);
+      allSteps = result.steps;
+      midiFullTimings = result.timings;
+      originalBpm = result.bpm;
+      // Use the full MIDI timings for playback instead of slot-based
+      midiTimings = null; // clear rhythm-only mode
+
+      const status = document.getElementById('midi-status');
+      status.textContent = `MIDI imported: ${allSteps.length} steps, ${result.bpm} BPM`;
+      status.style.color = '#c9a55a';
+      bpmInput.value = result.bpm;
+      document.getElementById('bpm-label').textContent = result.bpm;
+
+      // Generate tab text preview
+      const tabPreview = generateTabText(allSteps);
+      document.getElementById('tab-text').value = tabPreview;
+
+      currentStep = 0;
+      playBtn.disabled = false;
+      stopBtn.disabled = false;
+      prevBtn.disabled = false;
+      nextBtn.disabled = false;
+      showStep(0, false);
+      noteInfoEl.innerHTML += `<br><small style="color:#888">${allSteps.length} steps from MIDI (${file.name})</small>`;
+    } catch (err) {
+      const status = document.getElementById('midi-status');
+      status.textContent = 'MIDI import error: ' + err.message;
+      status.style.color = '#e07a5f';
+      console.error(err);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+});
+
+// GP file import
+let gpParsedData = null;
+
+async function loadGPBuffer(buf, fileName) {
+  const status = document.getElementById('midi-status');
+  try {
+    const u8 = new Uint8Array(buf);
+    const isZip = u8[0] === 0x50 && u8[1] === 0x4B && u8[2] === 0x03 && u8[3] === 0x04;
+
+    if (isZip) {
+      status.textContent = 'Parsing GP archive...';
+      status.style.color = '#888';
+      gpParsedData = await parseGPX(buf);
+    } else {
+      const gp = new GP(buf);
+      gpParsedData = gp.parse();
+    }
+
+    status.textContent = `GP loaded: "${gpParsedData.title || fileName}" - ${gpParsedData.numTracks} tracks, ${gpParsedData.tempo} BPM`;
+    status.style.color = '#81b29a';
+
+    const sel = document.getElementById('gp-track-select');
+    sel.innerHTML = '';
+    for (let t = 0; t < gpParsedData.numTracks; t++) {
+      const tr = gpParsedData.tracks[t];
+      const opt = document.createElement('option');
+      opt.value = t;
+      opt.textContent = `${t + 1}: ${tr.name}${tr.isPercussion ? ' (drums)' : ''} [${tr.numStrings}str]`;
+      sel.appendChild(opt);
+    }
+    const firstGuitar = gpParsedData.tracks.findIndex(t => !t.isPercussion);
+    if (firstGuitar >= 0) sel.value = firstGuitar;
+    sel.style.display = 'inline-block';
+
+    loadGPTrack(parseInt(sel.value));
+  } catch (err) {
+    status.textContent = 'GP parse error: ' + err.message;
+    status.style.color = '#e07a5f';
+    console.error(err);
+  }
+}
+
+document.getElementById('gp-input').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => loadGPBuffer(ev.target.result, file.name);
+  reader.readAsArrayBuffer(file);
+});
+
+document.getElementById('gp-track-select').addEventListener('change', (e) => {
+  if (gpParsedData) loadGPTrack(parseInt(e.target.value));
+});
+
+function loadGPTrack(trackIdx) {
+  const result = gpToSteps(gpParsedData, trackIdx);
+  allSteps = result.steps;
+  midiFullTimings = result.timings;
+  originalBpm = result.bpm;
+  midiTimings = null;
+
+  bpmInput.value = result.bpm;
+  document.getElementById('bpm-label').textContent = result.bpm;
+
+  // Generate tab preview
+  const tabPreview = generateTabText(allSteps);
+  document.getElementById('tab-text').value = tabPreview;
+
+  currentStep = 0;
+  playBtn.disabled = false;
+  stopBtn.disabled = false;
+  prevBtn.disabled = false;
+  nextBtn.disabled = false;
+  showStep(0, false);
+
+  const track = gpParsedData.tracks[trackIdx];
+  noteInfoEl.innerHTML = `<span class="note-name">${track.name}</span>`;
+  noteInfoEl.innerHTML += `<br><small style="color:#888">${allSteps.length} steps | Tuning: ${track.tuning.map(t => NOTE_NAMES[t % 12]).join(' ')}${track.capo ? ' | Capo ' + track.capo : ''}</small>`;
+}
+
+// Generate tab text from steps (for preview after MIDI import)
+function generateTabText(steps) {
+  const stringOrder = ['e', 'B', 'G', 'D', 'A', 'E'];
+  const lines = stringOrder.map(() => []);
+  const SEP = '---';
+
+  for (const chord of steps) {
+    const frets = new Array(6).fill(null);
+    for (const n of chord) {
+      frets[n.stringIdx] = n.fret;
+    }
+    const maxWidth = Math.max(...frets.map(f => f !== null ? String(f).length : 1));
+    for (let s = 0; s < 6; s++) {
+      if (frets[s] !== null) {
+        lines[s].push(String(frets[s]).padStart(maxWidth, '-'));
+      } else {
+        lines[s].push('-'.repeat(maxWidth));
+      }
+    }
+  }
+
+  // Format into tab lines, wrapping at ~70 chars
+  const perLine = 16;
+  let result = '';
+  for (let offset = 0; offset < lines[0].length; offset += perLine) {
+    for (let s = 0; s < 6; s++) {
+      const chunk = lines[s].slice(offset, offset + perLine);
+      result += stringOrder[s] + '|---' + chunk.join('---') + '---|\n';
+    }
+    result += '\n';
+  }
+  return result.trim();
+}
+
+document.getElementById('parse-btn').addEventListener('click', loadTab);
+
+document.getElementById('load-example-btn').addEventListener('click', async () => {
+  const b64 = EXAMPLE_GP_B64;
+  const bin = atob(b64);
+  const buf = new ArrayBuffer(bin.length);
+  const u8 = new Uint8Array(buf);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  await loadGPBuffer(buf, 'The Bug Collector');
+});
+
+playBtn.addEventListener('click', () => {
+  initAudio();
+  if (isPlaying) { stopPlayback(); }
+  else {
+    if (currentStep >= allSteps.length) currentStep = 0;
+    startPlayback();
+  }
+});
+
+stopBtn.addEventListener('click', () => {
+  stopPlayback();
+  currentStep = 0;
+  if (allSteps.length > 0) showStep(0, false);
+});
+
+prevBtn.addEventListener('click', () => {
+  initAudio();
+  stopPlayback();
+  if (currentStep > 0) showStep(currentStep - 1);
+});
+
+nextBtn.addEventListener('click', () => {
+  initAudio();
+  stopPlayback();
+  if (currentStep < allSteps.length - 1) showStep(currentStep + 1);
+});
+
+stepListEl.addEventListener('click', (e) => {
+  initAudio();
+  const div = e.target.closest('div[data-idx]');
+  if (div) {
+    stopPlayback();
+    showStep(parseInt(div.dataset.idx));
+  }
+});
+
+// BPM slider label
+document.getElementById('bpm').addEventListener('input', () => {
+  document.getElementById('bpm-label').textContent = document.getElementById('bpm').value;
+});
+
+// Capo slider: update label, re-parse tab and redraw
+document.getElementById('capo').addEventListener('input', () => {
+  document.getElementById('capo-label').textContent = document.getElementById('capo').value;
+  if (document.getElementById('tab-text').value.trim()) {
+    loadTab();
+  } else {
+    drawFretboard([]);
+  }
+});
+
+// ==================== MINI FRETBOARD / ALL FRAMES ====================
+const framesGridEl = document.getElementById('frames-grid');
+const toggleFramesBtn = document.getElementById('toggle-frames-btn');
+
+function drawMiniFretboard(canvas, chord) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const padL = 16, padR = 6, padT = 6, padB = 6;
+  const bx = padL, by = padT;
+  const bw = W - padL - padR;
+  const bh = H - padT - padB;
+  const maxFret = 14;
+
+  ctx.fillStyle = '#1e1810';
+  ctx.fillRect(bx, by, bw, bh);
+
+  ctx.fillStyle = '#bbb';
+  ctx.fillRect(bx - 2, by, 2, bh);
+
+  for (let f = 1; f <= maxFret; f++) {
+    const x = bx + (f / maxFret) * bw;
+    ctx.strokeStyle = f === 12 ? '#555' : '#3a3a3a';
+    ctx.lineWidth = f === 12 ? 1.5 : 1;
+    ctx.beginPath();
+    ctx.moveTo(x, by);
+    ctx.lineTo(x, by + bh);
+    ctx.stroke();
+  }
+
+  const spacing = bh / (STRINGS.length + 0.5);
+  function yFor(si) { return by + spacing * 0.5 + si * spacing; }
+
+  for (let i = 0; i < STRINGS.length; i++) {
+    const y = yFor(i);
+    ctx.strokeStyle = '#504838';
+    ctx.lineWidth = 0.6 + i * 0.2;
+    ctx.beginPath();
+    ctx.moveTo(bx, y);
+    ctx.lineTo(bx + bw, y);
+    ctx.stroke();
+
+    ctx.fillStyle = '#666';
+    ctx.font = '9px "Consolas", monospace';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(STRINGS[i].name, bx - 4, y);
+  }
+
+  const capo = parseInt(document.getElementById('capo').value) || 0;
+  if (capo > 0) {
+    const cx = bx + (capo / maxFret) * bw;
+    ctx.fillStyle = '#333';
+    ctx.fillRect(cx - 2, by, 4, bh);
+  }
+
+  if (chord && chord.length > 0) {
+    for (const note of chord) {
+      const y = yFor(note.stringIdx);
+      const actualFret = note.fret + capo;
+      let x;
+      if (note.fret === 0 && capo === 0) {
+        x = bx - 8;
+      } else {
+        x = bx + ((actualFret - 0.5) / maxFret) * bw;
+      }
+      ctx.fillStyle = STRINGS[note.stringIdx].color;
+      ctx.strokeStyle = note.technique === 'hammer' || note.technique === 'pull' ? '#eee' : '#ddd';
+      ctx.lineWidth = 1;
+      ctx.setLineDash(note.technique === 'hammer' || note.technique === 'pull' ? [2, 2] : []);
+      ctx.beginPath();
+      ctx.arc(x, y, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#111';
+      ctx.font = '600 8px -apple-system, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(note.fret === 0 ? 'O' : actualFret, x, y);
+    }
+  }
+}
+
+function chordKey(chord) {
+  return chord.map(n => `${n.stringIdx}:${n.fret}:${n.technique || ''}`).sort().join('|');
+}
+
+let lastRenderedStepsRef = null;
+function renderAllFrames() {
+  framesGridEl.innerHTML = '';
+  lastRenderedStepsRef = allSteps;
+  if (!allSteps || allSteps.length === 0) return;
+
+  const frag = document.createDocumentFragment();
+  let lastKey = null;
+  for (let i = 0; i < allSteps.length; i++) {
+    const chord = allSteps[i];
+    const key = chordKey(chord);
+    if (key === lastKey) continue;
+    lastKey = key;
+
+    const item = document.createElement('div');
+    item.className = 'frame-item';
+    item.dataset.idx = i;
+    if (i === currentStep) item.classList.add('active');
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 220;
+    canvas.height = 110;
+    item.appendChild(canvas);
+
+    const label = document.createElement('div');
+    label.className = 'frame-label';
+    const timeStr = midiFullTimings && i < midiFullTimings.length
+      ? midiFullTimings[i].time.toFixed(2) + 's  '
+      : midiTimings && i < midiTimings.slots.length
+        ? midiTimings.slots[i].time.toFixed(2) + 's  '
+        : '';
+    const desc = chord.map(n => `${n.stringName}:${n.fret}`).join(' ');
+    label.textContent = `${timeStr}#${i + 1}  ${desc}`;
+    item.appendChild(label);
+
+    frag.appendChild(item);
+    drawMiniFretboard(canvas, chord);
+  }
+  framesGridEl.appendChild(frag);
+}
+
+function updateFramesActive(idx) {
+  const items = framesGridEl.querySelectorAll('.frame-item');
+  let activeEl = null;
+  let bestIdx = -1;
+  items.forEach(el => {
+    el.classList.remove('active');
+    const eidx = parseInt(el.dataset.idx);
+    if (eidx <= idx && eidx > bestIdx) {
+      bestIdx = eidx;
+      activeEl = el;
+    }
+  });
+  if (activeEl) {
+    activeEl.classList.add('active');
+    activeEl.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+toggleFramesBtn.addEventListener('click', () => {
+  if (framesGridEl.style.display === 'none') {
+    framesGridEl.style.display = 'grid';
+    toggleFramesBtn.textContent = 'Hide All Frames';
+    renderAllFrames();
+    updateFramesActive(currentStep);
+  } else {
+    framesGridEl.style.display = 'none';
+    toggleFramesBtn.textContent = 'Show All Frames';
+  }
+});
+
+framesGridEl.addEventListener('click', (e) => {
+  const item = e.target.closest('.frame-item');
+  if (!item) return;
+  initAudio();
+  stopPlayback();
+  showStep(parseInt(item.dataset.idx));
+});
+
+const _origShowStep = showStep;
+showStep = function(idx, withSound) {
+  _origShowStep(idx, withSound);
+  if (framesGridEl.style.display !== 'none') {
+    if (lastRenderedStepsRef !== allSteps) renderAllFrames();
+    updateFramesActive(idx);
+  }
+};
+
+const _origLoadTab = loadTab;
+loadTab = function() {
+  _origLoadTab();
+  if (framesGridEl.style.display !== 'none') renderAllFrames();
+};
+
+// Initial draw
+drawFretboard([]);
+</script>
+</body>
+</html>

@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Violin · Tab Visualizer</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+.tv-nav { width: 100%; max-width: 960px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid #222; }
+.tv-nav .tv-brand { color: #ddd; font-weight: 600; font-size: 0.95rem; text-decoration: none; letter-spacing: 0.3px; }
+.tv-nav .tv-brand:hover { color: #fff; }
+.tv-links { display: flex; gap: 8px; }
+.tv-links a { color: #999; text-decoration: none; font-size: 0.85rem; padding: 6px 14px; border: 1px solid #333; border-radius: 999px; transition: border-color .15s, color .15s; }
+.tv-links a:hover { color: #ddd; border-color: #666; }
+.tv-links a.active { color: #eee; background: #222; border-color: #555; }
+body {
+  font-family: -apple-system, 'Segoe UI', system-ui, sans-serif;
+  background: #111;
+  color: #ccc;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+}
+h1 { font-size: 1.3rem; margin-bottom: 6px; color: #ddd; font-weight: 600; }
+.subtitle { font-size: 0.85rem; color: #666; margin-bottom: 18px; }
+
+.controls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.controls label {
+  background: #1a1a1a;
+  padding: 7px 14px;
+  border-radius: 4px;
+  cursor: pointer;
+  border: 1px solid #333;
+  font-size: 0.85rem;
+  color: #ccc;
+  transition: border-color 0.15s;
+}
+.controls label:hover { border-color: #666; }
+.controls input[type="file"] { display: none; }
+button {
+  background: #2a2a2a;
+  color: #ccc;
+  border: 1px solid #444;
+  padding: 7px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 500;
+  font-size: 0.85rem;
+  transition: border-color 0.15s;
+}
+button:hover { border-color: #888; }
+button:disabled { opacity: 0.3; cursor: default; }
+.btn-primary { background: #333; color: #eee; border-color: #555; }
+.btn-primary:hover { background: #444; }
+#tempo-control { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: #888; }
+#tempo-control input { width: 60px; background: #1a1a1a; border: 1px solid #333; border-radius: 3px; color: #ccc; padding: 3px 6px; }
+input[type="range"] { accent-color: #888; }
+
+.fingerboard-container {
+  position: relative;
+  margin: 10px 0 24px;
+}
+
+canvas#fingerboard {
+  border-radius: 4px;
+}
+
+.note-info {
+  background: #1a1a1a;
+  border-radius: 4px;
+  padding: 12px 20px;
+  margin-bottom: 16px;
+  min-width: 300px;
+  text-align: center;
+  font-size: 1rem;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #282828;
+}
+.note-info .note-name { color: #ddd; font-weight: 600; font-size: 1.2rem; margin-right: 12px; }
+.note-info .string-name { color: #8aacba; }
+.note-info .finger-num { color: #b08060; margin-left: 12px; }
+
+.timeline-container {
+  width: 90%;
+  max-width: 900px;
+  margin-bottom: 16px;
+}
+canvas#timeline {
+  width: 100%;
+  height: 80px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.note-list {
+  width: 90%;
+  max-width: 900px;
+  background: #1a1a1a;
+  border-radius: 4px;
+  padding: 12px;
+  max-height: 200px;
+  overflow-y: auto;
+  font-size: 0.8rem;
+  font-family: 'SF Mono', 'Consolas', monospace;
+  border: 1px solid #282828;
+}
+.note-list div { padding: 2px 8px; border-radius: 2px; }
+.note-list div.active { background: #ffffff0d; color: #eee; }
+.note-list div:hover { background: #ffffff08; }
+.note-list::-webkit-scrollbar { width: 6px; }
+.note-list::-webkit-scrollbar-track { background: transparent; }
+.note-list::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+
+.frames-grid {
+  width: 90%;
+  max-width: 900px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.frame-item {
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  border-radius: 4px;
+  padding: 4px 4px 2px;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.frame-item:hover { border-color: #666; }
+.frame-item.active { border-color: #888; background: #222; }
+.frame-item canvas { display: block; width: 100%; height: auto; }
+.frame-label {
+  font-size: 0.68rem;
+  color: #777;
+  text-align: center;
+  margin-top: 2px;
+  font-family: 'SF Mono', 'Consolas', monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.legend {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 10px 0;
+  font-size: 0.8rem;
+  color: #888;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+</style>
+</head>
+<body>
+
+<nav class="tv-nav">
+  <a class="tv-brand" href="index.html">Tab Visualizer</a>
+  <div class="tv-links">
+    <a href="guitar.html">Guitar</a>
+    <a href="violin.html" class="active">Violin</a>
+  </div>
+</nav>
+
+<h1>Violin Fingering Visualizer</h1>
+<p class="subtitle">Upload a MIDI file to see finger placements on the fingerboard</p>
+
+<div class="controls">
+  <label>
+    <span>Load MIDI</span>
+    <input type="file" id="midi-input" accept=".mid,.midi">
+  </label>
+  <button id="load-example-btn">Example</button>
+  <button id="play-btn" class="btn-primary" disabled>Play</button>
+  <button id="stop-btn" disabled>Stop</button>
+  <button id="prev-btn" disabled>Prev</button>
+  <button id="next-btn" disabled>Next</button>
+  <button id="toggle-frames-btn">Show All Frames</button>
+  <div id="tempo-control">
+    <span>BPM:</span>
+    <input type="number" id="bpm" value="120" min="20" max="300">
+  </div>
+  <div id="tempo-control">
+    <span>Vol:</span>
+    <input type="range" id="volume" min="0" max="100" value="50" style="width:80px">
+  </div>
+  <label style="font-size:0.8rem;cursor:pointer">
+    <input type="checkbox" id="mute-cb"> Mute
+  </label>
+</div>
+
+<div class="note-info" id="note-info">Load a MIDI file to begin</div>
+
+<div class="fingerboard-container">
+  <canvas id="fingerboard" width="900" height="280"></canvas>
+</div>
+
+<div class="legend" id="legend"></div>
+
+<div class="timeline-container">
+  <canvas id="timeline" width="900" height="80"></canvas>
+</div>
+
+<div class="note-list" id="note-list"></div>
+
+<div class="frames-grid" id="frames-grid" style="display:none"></div>
+
+<script>
+// ==================== MIDI PARSER ====================
+function parseMidi(buffer) {
+  const data = new Uint8Array(buffer);
+  let pos = 0;
+
+  function readStr(len) {
+    let s = '';
+    for (let i = 0; i < len; i++) s += String.fromCharCode(data[pos++]);
+    return s;
+  }
+  function read16() { return (data[pos++] << 8) | data[pos++]; }
+  function read32() { return (data[pos++] << 24) | (data[pos++] << 16) | (data[pos++] << 8) | data[pos++]; }
+  function readVarLen() {
+    let val = 0;
+    while (true) {
+      const b = data[pos++];
+      val = (val << 7) | (b & 0x7f);
+      if (!(b & 0x80)) break;
+    }
+    return val;
+  }
+
+  // Header
+  const headerTag = readStr(4);
+  if (headerTag !== 'MThd') throw new Error('Not a MIDI file');
+  const headerLen = read32();
+  const format = read16();
+  const numTracks = read16();
+  const ticksPerBeat = read16();
+
+  const tracks = [];
+  for (let t = 0; t < numTracks; t++) {
+    const trackTag = readStr(4);
+    if (trackTag !== 'MTrk') throw new Error('Invalid track');
+    const trackLen = read32();
+    const trackEnd = pos + trackLen;
+    const events = [];
+    let runningStatus = 0;
+
+    while (pos < trackEnd) {
+      const delta = readVarLen();
+      let statusByte = data[pos];
+      if (statusByte & 0x80) {
+        pos++;
+        if (statusByte !== 0xff && statusByte !== 0xf0 && statusByte !== 0xf7) {
+          runningStatus = statusByte;
+        }
+      } else {
+        statusByte = runningStatus;
+      }
+
+      if (statusByte === 0xff) {
+        const metaType = data[pos++];
+        const metaLen = readVarLen();
+        const metaData = data.slice(pos, pos + metaLen);
+        pos += metaLen;
+        events.push({ delta, type: 'meta', metaType, data: metaData });
+      } else if (statusByte === 0xf0 || statusByte === 0xf7) {
+        const sysLen = readVarLen();
+        pos += sysLen;
+      } else {
+        const cmd = statusByte & 0xf0;
+        const ch = statusByte & 0x0f;
+        if (cmd === 0x90 || cmd === 0x80) {
+          const note = data[pos++];
+          const vel = data[pos++];
+          events.push({ delta, type: cmd === 0x90 && vel > 0 ? 'noteOn' : 'noteOff', ch, note, vel });
+        } else if (cmd === 0xa0) { pos += 2; events.push({ delta, type: 'other' }); }
+        else if (cmd === 0xb0) { pos += 2; events.push({ delta, type: 'other' }); }
+        else if (cmd === 0xc0) { pos += 1; events.push({ delta, type: 'other' }); }
+        else if (cmd === 0xd0) { pos += 1; events.push({ delta, type: 'other' }); }
+        else if (cmd === 0xe0) { pos += 2; events.push({ delta, type: 'other' }); }
+        else { events.push({ delta, type: 'other' }); }
+      }
+    }
+    pos = trackEnd;
+    tracks.push(events);
+  }
+
+  return { format, numTracks, ticksPerBeat, tracks };
+}
+
+function midiToNotes(parsed) {
+  const notes = [];
+  let tempo = 500000; // default 120 bpm
+
+  for (const track of parsed.tracks) {
+    let tick = 0;
+    const pending = {};
+    for (const evt of track) {
+      tick += evt.delta;
+      if (evt.type === 'meta' && evt.metaType === 0x51) {
+        tempo = (evt.data[0] << 16) | (evt.data[1] << 8) | evt.data[2];
+      }
+      if (evt.type === 'noteOn') {
+        const key = evt.ch + '-' + evt.note;
+        pending[key] = { note: evt.note, vel: evt.vel, startTick: tick, ch: evt.ch };
+      }
+      if (evt.type === 'noteOff') {
+        const key = evt.ch + '-' + evt.note;
+        if (pending[key]) {
+          const n = pending[key];
+          notes.push({
+            midi: n.note,
+            startTick: n.startTick,
+            endTick: tick,
+            velocity: n.vel,
+            channel: n.ch
+          });
+          delete pending[key];
+        }
+      }
+    }
+    // Close any remaining notes
+    for (const key in pending) {
+      const n = pending[key];
+      notes.push({ midi: n.note, startTick: n.startTick, endTick: tick, velocity: n.vel, channel: n.ch });
+    }
+  }
+
+  notes.sort((a, b) => a.startTick - b.startTick || a.midi - b.midi);
+
+  const tpb = parsed.ticksPerBeat;
+  const secPerTick = tempo / 1000000 / tpb;
+  for (const n of notes) {
+    n.startTime = n.startTick * secPerTick;
+    n.endTime = n.endTick * secPerTick;
+  }
+
+  return { notes, tempo, ticksPerBeat: tpb };
+}
+
+// ==================== MUSIC THEORY ====================
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const NOTE_NAMES_FLAT = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+
+function noteName(midi) {
+  const name = NOTE_NAMES[midi % 12];
+  const octave = Math.floor(midi / 12) - 1;
+  return name + octave;
+}
+
+function noteNameFlat(midi) {
+  return NOTE_NAMES_FLAT[midi % 12];
+}
+
+// Violin strings: G3=55, D4=62, A4=69, E5=76
+const STRINGS = [
+  { name: 'G', midi: 55, color: '#a07060' },
+  { name: 'D', midi: 62, color: '#708a7a' },
+  { name: 'A', midi: 69, color: '#6a8a9a' },
+  { name: 'E', midi: 76, color: '#9a8a60' }
+];
+
+// Tape positions: semitones from nut
+// On E string these give: F#(2), G(3), Ab(4), A(5), B(7), D(10)
+const TAPE_SEMITONES = [2, 3, 4, 5, 7, 10];
+const TAPE_LABELS_E = ['F#', 'G', 'Ab', 'A', 'B', 'D'];
+const TAPE_COLORS = [
+  'rgba(180,90,90,0.4)',
+  'rgba(90,160,90,0.4)',
+  'rgba(90,100,180,0.4)',
+  'rgba(170,160,80,0.4)',
+  'rgba(160,90,160,0.4)',
+  'rgba(80,160,160,0.4)'
+];
+
+// Physical position on string: ratio from nut
+function semitonesToPosition(semitones) {
+  return 1 - Math.pow(2, -semitones / 12);
+}
+
+// Find best fingering for a MIDI note
+function findFingering(midiNote) {
+  let best = null;
+  for (let i = STRINGS.length - 1; i >= 0; i--) {
+    const s = STRINGS[i];
+    const pos = midiNote - s.midi;
+    if (pos >= 0 && pos <= 15) {
+      if (!best || pos < best.semitones || (pos === best.semitones && i > best.stringIdx)) {
+        best = { stringIdx: i, stringName: s.name, stringMidi: s.midi, semitones: pos, color: s.color };
+      }
+    }
+  }
+  if (!best) {
+    // Try extended range
+    for (let i = STRINGS.length - 1; i >= 0; i--) {
+      const s = STRINGS[i];
+      const pos = midiNote - s.midi;
+      if (pos >= 0 && pos <= 24) {
+        if (!best || pos < best.semitones) {
+          best = { stringIdx: i, stringName: s.name, stringMidi: s.midi, semitones: pos, color: s.color };
+        }
+      }
+    }
+  }
+  return best;
+}
+
+function fingerForSemitones(semi) {
+  if (semi === 0) return 'Open';
+  if (semi <= 2) return '1';
+  if (semi <= 4) return '2';
+  if (semi <= 5) return '3';
+  if (semi <= 7) return '4';
+  if (semi <= 9) return '1 (3rd pos)';
+  if (semi <= 11) return '2 (3rd pos)';
+  if (semi <= 12) return '3 (3rd pos)';
+  return 'high';
+}
+
+// ==================== CANVAS DRAWING ====================
+const fbCanvas = document.getElementById('fingerboard');
+const fbCtx = fbCanvas.getContext('2d');
+const tlCanvas = document.getElementById('timeline');
+const tlCtx = tlCanvas.getContext('2d');
+
+// Fingerboard layout
+const FB = {
+  x: 80, y: 30,
+  width: 780, height: 220,
+  nutX: 80,
+  stringSpacing: 50,
+  maxSemitones: 15
+};
+
+function posToX(semitones) {
+  const ratio = semitonesToPosition(semitones);
+  const maxRatio = semitonesToPosition(FB.maxSemitones);
+  return FB.x + (ratio / maxRatio) * FB.width;
+}
+
+function stringToY(idx) {
+  // E=3 at top, G=0 at bottom (reversed: thin E string on top)
+  return FB.y + 35 + (3 - idx) * FB.stringSpacing;
+}
+
+function drawFingerboard(activeNotes) {
+  const ctx = fbCtx;
+  const W = fbCanvas.width, H = fbCanvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  // Fingerboard background
+  ctx.fillStyle = '#2a1f14';
+  ctx.beginPath();
+  ctx.roundRect(FB.x, FB.y + 10, FB.width, FB.height - 20, 4);
+  ctx.fill();
+
+  // Nut
+  ctx.fillStyle = '#f5f0e1';
+  ctx.fillRect(FB.x - 3, FB.y + 10, 6, FB.height - 20);
+
+  // Tape lines
+  for (let t = 0; t < TAPE_SEMITONES.length; t++) {
+    const semi = TAPE_SEMITONES[t];
+    const x = posToX(semi);
+    ctx.strokeStyle = TAPE_COLORS[t];
+    ctx.lineWidth = 3;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(x, FB.y + 12);
+    ctx.lineTo(x, FB.y + FB.height - 12);
+    ctx.stroke();
+
+    // Label on top
+    ctx.fillStyle = TAPE_COLORS[t];
+    ctx.font = '600 11px -apple-system, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+
+    // Show note name for each string at this tape position
+    for (let si = 0; si < STRINGS.length; si++) {
+      const tapeMidi = STRINGS[si].midi + semi;
+      const name = NOTE_NAMES_FLAT[tapeMidi % 12] || NOTE_NAMES[tapeMidi % 12];
+      const y = stringToY(si);
+      // Small label below the string
+      ctx.fillStyle = '#888';
+      ctx.font = '9px -apple-system, system-ui, sans-serif';
+      ctx.fillText(name, x, y + 16);
+    }
+
+    // Main tape label at top
+    ctx.fillStyle = TAPE_COLORS[t];
+    ctx.font = '600 11px -apple-system, system-ui, sans-serif';
+    ctx.fillText(TAPE_LABELS_E[t], x, FB.y + 6);
+  }
+
+  // Strings
+  for (let i = 0; i < STRINGS.length; i++) {
+    const y = stringToY(i);
+    const thickness = 3 - i * 0.5;
+    ctx.strokeStyle = '#504838';
+    ctx.lineWidth = thickness;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(FB.x, y);
+    ctx.lineTo(FB.x + FB.width, y);
+    ctx.stroke();
+
+    // String label
+    ctx.fillStyle = STRINGS[i].color;
+    ctx.font = '600 13px -apple-system, system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(STRINGS[i].name, FB.x - 12, y + 5);
+  }
+
+  // Semitone position markers (dots)
+  for (let s = 1; s <= FB.maxSemitones; s++) {
+    const x = posToX(s);
+    // Skip if it's a tape position
+    if (!TAPE_SEMITONES.includes(s)) {
+      ctx.fillStyle = '#ffffff15';
+      ctx.beginPath();
+      ctx.arc(x, FB.y + FB.height - 5, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Active finger placements
+  if (activeNotes && activeNotes.length > 0) {
+    for (const note of activeNotes) {
+      const f = findFingering(note.midi);
+      if (!f) continue;
+
+      const x = f.semitones === 0 ? FB.x - 20 : posToX(f.semitones);
+      const y = stringToY(f.stringIdx);
+
+      // Finger dot
+      ctx.fillStyle = f.color;
+      ctx.strokeStyle = '#555';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, y, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Note name in dot
+      ctx.fillStyle = '#111';
+      ctx.font = 'bold 11px -apple-system, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const label = NOTE_NAMES[note.midi % 12];
+      ctx.fillText(label, x, y);
+      ctx.textBaseline = 'alphabetic';
+
+      // Finger number above
+      const finger = fingerForSemitones(f.semitones);
+      ctx.fillStyle = '#fff';
+      ctx.font = '10px -apple-system, system-ui, sans-serif';
+      ctx.fillText(finger === 'Open' ? '○' : 'F' + finger, x, y - 18);
+    }
+  }
+}
+
+// ==================== TIMELINE ====================
+function drawTimeline(notes, currentTime, totalDuration) {
+  const ctx = tlCtx;
+  const W = tlCanvas.width;
+  const H = 80;
+  tlCanvas.height = H;
+  ctx.clearRect(0, 0, W, H);
+
+  ctx.fillStyle = '#1a1a1a';
+  ctx.beginPath();
+  ctx.roundRect(0, 0, W, H, 4);
+  ctx.fill();
+
+  if (!notes || notes.length === 0) return;
+
+  // Draw notes as bars
+  for (const n of notes) {
+    const x1 = (n.startTime / totalDuration) * W;
+    const x2 = (n.endTime / totalDuration) * W;
+    const f = findFingering(n.midi);
+    const color = f ? f.color : '#888';
+    const stringIdx = f ? f.stringIdx : 2;
+    const barY = 5 + (3 - stringIdx) * 18;
+
+    ctx.fillStyle = color + '88';
+    ctx.fillRect(x1, barY, Math.max(x2 - x1, 2), 14);
+  }
+
+  // Playhead
+  if (currentTime !== undefined) {
+    const px = (currentTime / totalDuration) * W;
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(px, 0);
+    ctx.lineTo(px, H);
+    ctx.stroke();
+  }
+
+  // String labels
+  ctx.fillStyle = '#888';
+  ctx.font = '9px -apple-system, system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  for (let i = 0; i < STRINGS.length; i++) {
+    ctx.fillText(STRINGS[i].name, 4, 15 + (3 - i) * 18);
+  }
+}
+
+// ==================== AUDIO SYNTH ====================
+let audioCtx = null;
+let masterGain = null;
+const activeOscillators = {};
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0.3;
+  masterGain.connect(audioCtx.destination);
+}
+
+function midiToFreq(midi) {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+function playNote(midiNote, duration) {
+  if (!audioCtx || document.getElementById('mute-cb').checked) return;
+
+  // Stop any existing note on the same pitch
+  stopNote(midiNote);
+
+  const freq = midiToFreq(midiNote);
+  const now = audioCtx.currentTime;
+
+  // Sawtooth + filtered = violin-ish timbre
+  const osc1 = audioCtx.createOscillator();
+  osc1.type = 'sawtooth';
+  osc1.frequency.value = freq;
+
+  const osc2 = audioCtx.createOscillator();
+  osc2.type = 'triangle';
+  osc2.frequency.value = freq;
+
+  // Slight vibrato
+  const vibrato = audioCtx.createOscillator();
+  vibrato.type = 'sine';
+  vibrato.frequency.value = 5.5;
+  const vibratoGain = audioCtx.createGain();
+  vibratoGain.gain.value = 3;
+  vibrato.connect(vibratoGain);
+  vibratoGain.connect(osc1.frequency);
+  vibratoGain.connect(osc2.frequency);
+
+  // Low-pass filter for warmth
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = Math.min(freq * 4, 8000);
+  filter.Q.value = 1.5;
+
+  // Mix oscillators
+  const mix = audioCtx.createGain();
+  mix.gain.value = 0.5;
+
+  const mix2 = audioCtx.createGain();
+  mix2.gain.value = 0.3;
+
+  osc1.connect(mix);
+  osc2.connect(mix2);
+  mix.connect(filter);
+  mix2.connect(filter);
+
+  // Envelope
+  const env = audioCtx.createGain();
+  env.gain.setValueAtTime(0, now);
+  env.gain.linearRampToValueAtTime(0.6, now + 0.05);  // attack
+  env.gain.linearRampToValueAtTime(0.4, now + 0.15);  // decay to sustain
+  env.gain.setValueAtTime(0.4, now + Math.max(duration - 0.1, 0.15));
+  env.gain.linearRampToValueAtTime(0, now + duration + 0.05); // release
+
+  filter.connect(env);
+  env.connect(masterGain);
+
+  osc1.start(now);
+  osc2.start(now);
+  vibrato.start(now);
+  osc1.stop(now + duration + 0.1);
+  osc2.stop(now + duration + 0.1);
+  vibrato.stop(now + duration + 0.1);
+
+  activeOscillators[midiNote] = { osc1, osc2, vibrato, env };
+
+  // Cleanup
+  osc1.onended = () => { delete activeOscillators[midiNote]; };
+}
+
+function stopNote(midiNote) {
+  if (activeOscillators[midiNote]) {
+    const n = activeOscillators[midiNote];
+    try {
+      const now = audioCtx.currentTime;
+      n.env.gain.cancelScheduledValues(now);
+      n.env.gain.setValueAtTime(n.env.gain.value, now);
+      n.env.gain.linearRampToValueAtTime(0, now + 0.03);
+      n.osc1.stop(now + 0.05);
+      n.osc2.stop(now + 0.05);
+      n.vibrato.stop(now + 0.05);
+    } catch(e) {}
+    delete activeOscillators[midiNote];
+  }
+}
+
+function stopAllNotes() {
+  for (const midi in activeOscillators) {
+    stopNote(parseInt(midi));
+  }
+}
+
+// Volume control
+document.getElementById('volume').addEventListener('input', (e) => {
+  if (masterGain) masterGain.gain.value = e.target.value / 100 * 0.6;
+});
+
+// ==================== APP STATE ====================
+let midiData = null;
+let allNotes = [];
+let totalDuration = 0;
+let currentNoteIdx = 0;
+let isPlaying = false;
+let playTimer = null;
+let currentBPM = 120;
+
+const noteInfoEl = document.getElementById('note-info');
+const noteListEl = document.getElementById('note-list');
+const playBtn = document.getElementById('play-btn');
+const stopBtn = document.getElementById('stop-btn');
+const prevBtn = document.getElementById('prev-btn');
+const nextBtn = document.getElementById('next-btn');
+const bpmInput = document.getElementById('bpm');
+
+function updateNoteInfo(notes) {
+  if (!notes || notes.length === 0) {
+    noteInfoEl.innerHTML = 'No active notes';
+    return;
+  }
+  let html = '';
+  for (const n of notes) {
+    const f = findFingering(n.midi);
+    const name = noteName(n.midi);
+    const finger = f ? fingerForSemitones(f.semitones) : '?';
+    const str = f ? f.stringName : '?';
+    html += `<span class="note-name">${name}</span>`;
+    html += `<span class="string-name">${str} string</span>`;
+    html += `<span class="finger-num">Finger: ${finger}</span>&nbsp;&nbsp;`;
+  }
+  noteInfoEl.innerHTML = html;
+}
+
+function showNoteAtIndex(idx, withSound) {
+  if (idx < 0 || idx >= allNotes.length) return;
+  currentNoteIdx = idx;
+  const note = allNotes[idx];
+
+  // Find all simultaneous notes
+  const simultaneous = allNotes.filter(n =>
+    n.startTime >= note.startTime - 0.01 && n.startTime <= note.startTime + 0.01
+  );
+
+  drawFingerboard(simultaneous);
+  drawTimeline(allNotes, note.startTime, totalDuration);
+  updateNoteInfo(simultaneous);
+  updateNoteList(idx);
+
+  // Play audio
+  if (withSound !== false) {
+    stopAllNotes();
+    for (const n of simultaneous) {
+      const dur = Math.max(n.endTime - n.startTime, 0.1);
+      playNote(n.midi, dur);
+    }
+  }
+}
+
+function updateNoteList(activeIdx) {
+  let html = '';
+  for (let i = 0; i < allNotes.length; i++) {
+    const n = allNotes[i];
+    const name = noteName(n.midi);
+    const f = findFingering(n.midi);
+    const str = f ? f.stringName : '?';
+    const finger = f ? fingerForSemitones(f.semitones) : '?';
+    const t = n.startTime.toFixed(2);
+    const cls = i === activeIdx ? 'active' : '';
+    html += `<div class="${cls}" data-idx="${i}">${t}s  ${name.padEnd(5)} ${str} str  F:${finger}</div>`;
+  }
+  noteListEl.innerHTML = html;
+
+  // Scroll active into view
+  const activeEl = noteListEl.querySelector('.active');
+  if (activeEl) activeEl.scrollIntoView({ block: 'nearest' });
+}
+
+function loadMidi(buffer) {
+  try {
+    const parsed = parseMidi(buffer);
+    const result = midiToNotes(parsed);
+    allNotes = result.notes;
+
+    if (allNotes.length === 0) {
+      noteInfoEl.textContent = 'No notes found in MIDI file';
+      return;
+    }
+
+    // Set BPM from MIDI
+    currentBPM = Math.round(60000000 / result.tempo);
+    bpmInput.value = currentBPM;
+
+    totalDuration = Math.max(...allNotes.map(n => n.endTime));
+    currentNoteIdx = 0;
+
+    playBtn.disabled = false;
+    stopBtn.disabled = false;
+    prevBtn.disabled = false;
+    nextBtn.disabled = false;
+
+    showNoteAtIndex(0);
+    noteInfoEl.innerHTML += `<br><small style="color:#888">${allNotes.length} notes loaded</small>`;
+  } catch (e) {
+    noteInfoEl.textContent = 'Error parsing MIDI: ' + e.message;
+    console.error(e);
+  }
+}
+
+// Recalculate note times for current BPM
+function recalcTimes() {
+  if (!midiData) return;
+  const parsed = parseMidi(midiData);
+  const result = midiToNotes(parsed);
+  const origBPM = 60000000 / result.tempo;
+  const ratio = origBPM / currentBPM;
+
+  for (let i = 0; i < allNotes.length; i++) {
+    allNotes[i].startTime = result.notes[i].startTime * ratio;
+    allNotes[i].endTime = result.notes[i].endTime * ratio;
+  }
+  totalDuration = Math.max(...allNotes.map(n => n.endTime));
+}
+
+// Playback
+function startPlayback() {
+  if (allNotes.length === 0) return;
+  isPlaying = true;
+  playBtn.textContent = 'Pause';
+
+  function step() {
+    if (!isPlaying || currentNoteIdx >= allNotes.length) {
+      stopPlayback();
+      return;
+    }
+
+    showNoteAtIndex(currentNoteIdx);
+
+    const current = allNotes[currentNoteIdx];
+    let nextTime;
+
+    // Skip to next unique start time
+    let nextIdx = currentNoteIdx + 1;
+    while (nextIdx < allNotes.length &&
+           Math.abs(allNotes[nextIdx].startTime - current.startTime) < 0.01) {
+      nextIdx++;
+    }
+
+    if (nextIdx < allNotes.length) {
+      nextTime = (allNotes[nextIdx].startTime - current.startTime) * 1000;
+      currentNoteIdx = nextIdx;
+    } else {
+      nextTime = (current.endTime - current.startTime) * 1000;
+      currentNoteIdx = allNotes.length;
+    }
+
+    playTimer = setTimeout(step, Math.max(nextTime, 50));
+  }
+
+  step();
+}
+
+function stopPlayback() {
+  isPlaying = false;
+  playBtn.textContent = 'Play';
+  if (playTimer) clearTimeout(playTimer);
+}
+
+// ==================== EVENT HANDLERS ====================
+document.getElementById('midi-input').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    midiData = ev.target.result;
+    loadMidi(midiData);
+  };
+  reader.readAsArrayBuffer(file);
+});
+
+const EXAMPLE_MIDI_B64 = 'TVRoZAAAAAYAAQABAeBNVHJrAAABfAD/AwZWaW9saW4A/1gEBgMYCAD/WQICAAD/UQMIB+wAsHkAAMAoALAHZAAKQABbAABdAAD/IQEAALF5AADBLQCxB2QACkAAWwAAXQAA/yEBAACyeQAAwiwAsgdkAApAAFsAAF0AAP8hAQCBcJBHUACwAlCBb5BHAAFJUIFvSQABSlCBb0oAAU5QgW9OAAFTUIFvUwABVVCJL1UAAVNQgW9TAAFVUIkvVQABU1CBb1MAAVVQhz9VAAFTUIFvUwABTlCBb04AAVFQgW9RAAFPUIFvTwABSVCBb0kAAUpQgW9KAAFMUIFvTAABTlCBb04AAf9RAwgH7ACQSVA8/1EDCJD8PP9RAwktoDz/UQMJ4l07kEkAAf9RAwq1OgCQR1CBb0cAAUJQhz9CAAFFUIFvRQABQ1CBb0MAAT1QgW89AAE+UIFvPgABQlCBb0IAAUBQgW9AAAFJUIFvSQABR1CBb0cAAf9RAxAP2ACQQlCHP/9RAwgH7ACQQgAB/y8A';
+
+document.getElementById('load-example-btn').addEventListener('click', () => {
+  const bin = atob(EXAMPLE_MIDI_B64);
+  const buf = new ArrayBuffer(bin.length);
+  const u8 = new Uint8Array(buf);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  midiData = buf;
+  loadMidi(midiData);
+});
+
+playBtn.addEventListener('click', () => {
+  initAudio();
+  if (isPlaying) {
+    stopPlayback();
+    stopAllNotes();
+  } else {
+    if (currentNoteIdx >= allNotes.length) currentNoteIdx = 0;
+    startPlayback();
+  }
+});
+
+stopBtn.addEventListener('click', () => {
+  stopPlayback();
+  stopAllNotes();
+  currentNoteIdx = 0;
+  if (allNotes.length > 0) showNoteAtIndex(0, false);
+});
+
+prevBtn.addEventListener('click', () => {
+  initAudio();
+  stopPlayback();
+  if (currentNoteIdx > 0) {
+    let prev = currentNoteIdx - 1;
+    const curTime = allNotes[currentNoteIdx].startTime;
+    while (prev > 0 && Math.abs(allNotes[prev].startTime - curTime) < 0.01) prev--;
+    showNoteAtIndex(prev);
+  }
+});
+
+nextBtn.addEventListener('click', () => {
+  initAudio();
+  stopPlayback();
+  if (currentNoteIdx < allNotes.length - 1) {
+    let next = currentNoteIdx + 1;
+    const curTime = allNotes[currentNoteIdx].startTime;
+    while (next < allNotes.length - 1 && Math.abs(allNotes[next].startTime - curTime) < 0.01) next++;
+    showNoteAtIndex(next);
+  }
+});
+
+bpmInput.addEventListener('change', () => {
+  currentBPM = parseInt(bpmInput.value) || 120;
+  recalcTimes();
+  if (!isPlaying && allNotes.length > 0) showNoteAtIndex(currentNoteIdx);
+});
+
+noteListEl.addEventListener('click', (e) => {
+  initAudio();
+  const div = e.target.closest('div[data-idx]');
+  if (div) {
+    stopPlayback();
+    showNoteAtIndex(parseInt(div.dataset.idx));
+  }
+});
+
+tlCanvas.addEventListener('click', (e) => {
+  initAudio();
+  if (allNotes.length === 0) return;
+  const rect = tlCanvas.getBoundingClientRect();
+  const ratio = (e.clientX - rect.left) / rect.width;
+  const targetTime = ratio * totalDuration;
+  // Find nearest note
+  let closest = 0;
+  let minDist = Infinity;
+  for (let i = 0; i < allNotes.length; i++) {
+    const dist = Math.abs(allNotes[i].startTime - targetTime);
+    if (dist < minDist) { minDist = dist; closest = i; }
+  }
+  stopPlayback();
+  showNoteAtIndex(closest);
+});
+
+// Build legend
+const legendEl = document.getElementById('legend');
+for (let i = 0; i < STRINGS.length; i++) {
+  legendEl.innerHTML += `<div class="legend-item"><div class="legend-dot" style="background:${STRINGS[i].color}"></div>${STRINGS[i].name} string</div>`;
+}
+
+// ==================== MINI FINGERBOARD / ALL FRAMES ====================
+const framesGridEl = document.getElementById('frames-grid');
+const toggleFramesBtn = document.getElementById('toggle-frames-btn');
+
+function drawMiniFingerboard(canvas, notes) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const padL = 18, padR = 6, padT = 6, padB = 6;
+  const bx = padL, by = padT;
+  const bw = W - padL - padR;
+  const bh = H - padT - padB;
+
+  ctx.fillStyle = '#2a1f14';
+  ctx.fillRect(bx, by, bw, bh);
+
+  ctx.fillStyle = '#f5f0e1';
+  ctx.fillRect(bx - 3, by, 3, bh);
+
+  const maxRatio = semitonesToPosition(FB.maxSemitones);
+  function xForSemi(s) {
+    const r = semitonesToPosition(s);
+    return bx + (r / maxRatio) * bw;
+  }
+
+  const spacing = bh / (STRINGS.length + 0.5);
+  function yFor(si) { return by + spacing * 0.5 + (3 - si) * spacing; }
+
+  for (let t = 0; t < TAPE_SEMITONES.length; t++) {
+    const x = xForSemi(TAPE_SEMITONES[t]);
+    ctx.strokeStyle = TAPE_COLORS[t];
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x, by + 2);
+    ctx.lineTo(x, by + bh - 2);
+    ctx.stroke();
+  }
+
+  for (let i = 0; i < STRINGS.length; i++) {
+    const y = yFor(i);
+    ctx.strokeStyle = '#504838';
+    ctx.lineWidth = 1.8 - i * 0.25;
+    ctx.beginPath();
+    ctx.moveTo(bx, y);
+    ctx.lineTo(bx + bw, y);
+    ctx.stroke();
+
+    ctx.fillStyle = STRINGS[i].color;
+    ctx.font = '600 10px -apple-system, system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(STRINGS[i].name, bx - 5, y);
+  }
+
+  if (notes && notes.length > 0) {
+    for (const note of notes) {
+      const f = findFingering(note.midi);
+      if (!f) continue;
+      const x = f.semitones === 0 ? bx - 9 : xForSemi(f.semitones);
+      const y = yFor(f.stringIdx);
+
+      ctx.fillStyle = f.color;
+      ctx.strokeStyle = '#555';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(x, y, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#111';
+      ctx.font = 'bold 8px -apple-system, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(NOTE_NAMES[note.midi % 12], x, y);
+    }
+  }
+}
+
+function buildUniqueSlots() {
+  const slots = [];
+  let i = 0;
+  while (i < allNotes.length) {
+    const t = allNotes[i].startTime;
+    const group = [];
+    const startIdx = i;
+    while (i < allNotes.length && Math.abs(allNotes[i].startTime - t) < 0.01) {
+      group.push(allNotes[i]);
+      i++;
+    }
+    slots.push({ idx: startIdx, notes: group, time: t });
+  }
+  const deduped = [];
+  let lastKey = null;
+  for (const slot of slots) {
+    const key = slot.notes.map(n => n.midi).sort((a, b) => a - b).join(',');
+    if (key === lastKey) continue;
+    lastKey = key;
+    deduped.push(slot);
+  }
+  return deduped;
+}
+
+let lastRenderedNotesRef = null;
+function renderAllFrames() {
+  framesGridEl.innerHTML = '';
+  lastRenderedNotesRef = allNotes;
+  if (!allNotes || allNotes.length === 0) return;
+
+  const slots = buildUniqueSlots();
+  const frag = document.createDocumentFragment();
+  for (const slot of slots) {
+    const item = document.createElement('div');
+    item.className = 'frame-item';
+    item.dataset.idx = slot.idx;
+    if (slot.idx === currentNoteIdx) item.classList.add('active');
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 220;
+    canvas.height = 100;
+    item.appendChild(canvas);
+
+    const label = document.createElement('div');
+    label.className = 'frame-label';
+    const names = slot.notes.map(n => noteName(n.midi)).join(' ');
+    label.textContent = `${slot.time.toFixed(2)}s  ${names}`;
+    item.appendChild(label);
+
+    frag.appendChild(item);
+    drawMiniFingerboard(canvas, slot.notes);
+  }
+  framesGridEl.appendChild(frag);
+}
+
+function updateFramesActive(idx) {
+  const items = framesGridEl.querySelectorAll('.frame-item');
+  let activeEl = null;
+  let bestIdx = -1;
+  items.forEach(el => {
+    el.classList.remove('active');
+    const eidx = parseInt(el.dataset.idx);
+    if (eidx <= idx && eidx > bestIdx) {
+      bestIdx = eidx;
+      activeEl = el;
+    }
+  });
+  if (activeEl) {
+    activeEl.classList.add('active');
+    activeEl.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+toggleFramesBtn.addEventListener('click', () => {
+  if (framesGridEl.style.display === 'none') {
+    framesGridEl.style.display = 'grid';
+    toggleFramesBtn.textContent = 'Hide All Frames';
+    renderAllFrames();
+    updateFramesActive(currentNoteIdx);
+  } else {
+    framesGridEl.style.display = 'none';
+    toggleFramesBtn.textContent = 'Show All Frames';
+  }
+});
+
+framesGridEl.addEventListener('click', (e) => {
+  const item = e.target.closest('.frame-item');
+  if (!item) return;
+  initAudio();
+  stopPlayback();
+  showNoteAtIndex(parseInt(item.dataset.idx));
+});
+
+const _origShowNoteAtIndex = showNoteAtIndex;
+showNoteAtIndex = function(idx, withSound) {
+  _origShowNoteAtIndex(idx, withSound);
+  if (framesGridEl.style.display !== 'none') {
+    if (lastRenderedNotesRef !== allNotes) renderAllFrames();
+    updateFramesActive(idx);
+  }
+};
+
+// Initial draw
+drawFingerboard([]);
+drawTimeline([], 0, 1);
+</script>
+</body>
+</html>
